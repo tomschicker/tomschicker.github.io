@@ -170,7 +170,7 @@ h3{font:400 24px/1.1 var(--f);margin:24px 0 10px}
 #pst{grid-area:s;border-radius:18px;background:rgba(255,255,255,.1);border:3px solid rgba(255,255,255,.4);position:relative;touch-action:none}#pst::before{content:'Laufen';position:absolute;left:12px;top:8px;font-weight:700;color:rgba(255,255,255,.7)}
 #pst u{position:absolute;left:50%;top:54%;width:84px;height:84px;margin:-42px;border-radius:50%;background:#fff;box-shadow:0 0 0 16px rgba(255,255,255,.16)}
 #paim{grid-area:a;border:3px dashed rgba(255,255,255,.4);border-radius:18px;display:grid;place-items:center;text-align:center;font-weight:700;color:rgba(255,255,255,.75);touch-action:none}
-#pj,#pmap{padding:0;font-size:20px;min-height:0;touch-action:none}#pj{grid-area:j}#pmap{grid-area:m;background:#cfe6d4}.live #pmap{display:none}.live #pj{grid-row:3/5}
+#pj,#pmap{padding:0;font-size:20px;min-height:0;touch-action:none}#pj{grid-area:j}#pmap{grid-area:m;background:#cfe6d4}.live #pmap{background:var(--sun)}
 #pf{grid-area:f;border-radius:26px;background:var(--red);color:#fff;font-size:30px;padding:0;min-height:0;position:relative;overflow:hidden;touch-action:none}#pf s{position:absolute;left:0;right:0;bottom:0;height:0;background:#ff9f1c}#pf span{position:relative}
 #pad:not(.turn) #paim,#pad:not(.turn) #pst{opacity:.4}
 
