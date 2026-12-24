@@ -36,7 +36,7 @@ const Pad = {
   async host(changed) {
     if (this.mode === 'host') { this.changed = changed; changed(); return; }
     let room; for (let k = 0; !room; k++) try { room = await this.open(String(1000 + Math.random() * 9000 | 0), 'host'); } catch (e) { if (e.message !== 'belegt' || k > 4) throw e; } this.mode = 'host'; this.changed = changed; await room.presence({ role: 'host' });
-    room.onPeers(() => { const L = this.pads(); let ch = false; for (const s of [1, 2]) { if (this.slots[s] && !L.some(p => p.peer === this.slots[s] && p.presence.p === s)) { delete this.slots[s]; ch = true; } if (!this.slots[s]) { const q = L.find(p => p.presence.p === s); if (q) { this.slots[s] = q.peer; ch = true; } } } if (ch) { this.publish(true); if (this.changed) this.changed(); } }, () => { this.mode = ''; this.slots = {}; if (this.changed) this.changed(); });
+    room.onPeers(() => { const L = this.pads(); let ch = false; for (const s of [1, 2, 3, 4]) { if (this.slots[s] && !L.some(p => p.peer === this.slots[s] && p.presence.p === s)) { delete this.slots[s]; ch = true; } if (!this.slots[s]) { const q = L.find(p => p.presence.p === s); if (q) { this.slots[s] = q.peer; ch = true; } } } if (ch) { this.publish(true); if (this.changed) this.changed(); } }, () => { this.mode = ''; this.slots = {}; if (this.changed) this.changed(); });
     changed();
   },
   publish(now) {
@@ -67,8 +67,8 @@ const Pad = {
       const box = document.getElementById('pw') || document.getElementById('pbox'); if (!box) return;
       if (this.mode !== 'host') { box.textContent = 'Die Verbindung ist abgebrochen. Geh zurück und versuch es noch einmal.'; return; }
       const url = (this.own ? location.origin + location.pathname : this.URL) + '#c-' + this.code, q = qrcode(0, 'M'); q.addData(url); q.make(); const st = s => `<div class="pst ${this.has(s) ? 'ok' : ''}"><b>Spieler ${s}</b>${this.has(s) ? 'Handy verbunden' : 'Noch kein Handy'}</div>`;
-      box.outerHTML = `<div id="pbox" class="pbox"><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div><div><h3>1. Code mit dem Handy scannen</h3><p>Oder das Spiel auf dem Handy öffnen, „Handys als Controller“ antippen und diese Zahl eingeben:</p><p class="code">${this.code}</p><p>${this.own ? 'Das Handy braucht nur Internet, keine App und kein Konto. Am besten sind alle im selben WLAN.' : 'Auf dem Handy musst du bei Claude angemeldet sein. Ein zweites Konto braucht eine Einladung zum Spiel.'}</p><h3>2. Spieler auswählen</h3><div class="psts">${st(1)}${st(2)}</div><h3>3. Losspielen</h3><div class="go"><button class="big" data-p2>Zu zweit</button><button data-p1>Gegen den Computer</button><button data-ps>Saison</button></div></div></div>`;
-      K.on('[data-p2]', () => K.quick(true)); K.on('[data-p1]', () => K.quick(false)); K.on('[data-ps]', K.season);
+      box.outerHTML = `<div id="pbox" class="pbox"><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div><div><h3>1. Code mit dem Handy scannen</h3><p>Oder das Spiel auf dem Handy öffnen, „Handys als Controller“ antippen und diese Zahl eingeben:</p><p class="code">${this.code}</p><p>${this.own ? 'Das Handy braucht nur Internet, keine App und kein Konto. Am besten sind alle im selben WLAN.' : 'Auf dem Handy musst du bei Claude angemeldet sein. Ein zweites Konto braucht eine Einladung zum Spiel.'}</p><h3>2. Spieler auswählen</h3><div class="psts">${[1, 2, 3, 4].map(st).join('')}</div><h3>3. Losspielen</h3><div class="go"><button class="big" data-pn>Partie einrichten</button><button data-ps>Saison</button></div></div></div>`;
+      K.on('[data-pn]', () => K.quick(Math.max(1, ...[1, 2, 3, 4].filter(s => this.has(s))))); K.on('[data-ps]', K.season);
     };
     const pick = document.createElement('div'); pick.className = 'padpick'; pick.innerHTML = '<button id="pad-here">Dieses Gerät ist ein Controller</button>'; document.querySelector('#screen .head').append(pick); pick.firstChild.onclick = () => this.padScreen('');
     this.host(draw).catch(() => { const b = document.getElementById('pw'); if (b) b.textContent = this.own ? 'Keine Verbindung. Prüf das Internet und versuch es noch einmal.' : 'Handys lassen sich hier nicht verbinden. Das klappt nur, wenn du bei Claude angemeldet bist und das Spiel über seinen Link geöffnet ist.'; });
@@ -85,7 +85,7 @@ const Pad = {
   },
   choose() {
     const d = this.el, r = this.room; this.st = { role: 'pad', p: 0, mx: 0, my: 0, ax: 0, ay: 0, fc: 0, fd: false, pw: 0, j: 0, w: '', wn: 0, m: 0 };
-    d.innerHTML = '<div class="pjoin"><h2>Welcher Spieler bist du?</h2><p id="pm"></p><button class="big" data-s="1">Spieler 1</button><button class="big two" data-s="2">Spieler 2</button></div>';
+    d.innerHTML = `<div class="pjoin"><h2>Welcher Spieler bist du?</h2><p id="pm"></p>${[1, 2, 3, 4].map(s => `<button class="big p${s}" data-s="${s}">Spieler ${s}</button>`).join('')}</div>`;
     d.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { this.st.p = +b.dataset.s; r.presence(this.st).catch(() => {}); this.build(); });
     const upd = () => { const h = this.h = (r.peers().find(p => p.presence && p.presence.role === 'host') || {}).presence; const m = $q('#pm'); if (m) m.textContent = h ? 'iPad gefunden.' : 'Warte auf das iPad …'; if (this.draw) this.draw(); };
     r.onPeers(upd, () => { d.innerHTML = '<div class="pjoin"><h2>Verbindung getrennt</h2><p>Lade die Seite neu, um dich wieder zu verbinden.</p></div>'; }); upd();

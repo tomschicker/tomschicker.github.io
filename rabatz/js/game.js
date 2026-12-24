@@ -1,15 +1,15 @@
 'use strict';
 // Kampf: Einheiten, Physik, Zugfolge, Geschosse, Computergegner, Kamera.
 
-const GRAV = 18, TURN = 50, V3 = THREE.Vector3;
+const GRAV = 18, TURN = 55, V3 = THREE.Vector3;
 const In = { mx: 0, my: 0, fire: false, jump: false, dyaw: 0, dpitch: 0 };
-const AIR = [8, 115]; // Reichweite von Taubenpost und Rohrpost
+const AIR = [8, 150]; // Reichweite von Taubenpost und Rohrpost
 const G = { fires: [], zep: null, units: [], teams: [], proj: [], traps: [], crates: [], cur: null, phase: 'title', t: 0, time: 0, pitch: .5, charge: 0, round: 0, weapon: DEFAULT, shake: 0, scope: 0, scoping: false, breath: false, breathT: 0, cam: { p: new V3(0, 30, 60), l: new V3(), mode: 'title' }, speed: 1, over: false };
 
 // ---------- Aufbau ----------
 function newUnit(team, d) {
   const C = CLASSES[d.cls], lv = d.lvl || 0, m = makeCritter(team.sp, TEAMS[team.sp].col), hp = Math.round(C.hp[lv] * (team.hpMul || 1));
-  const u = { team, name: d.name, cls: d.cls, lvl: lv, ref: d, sp: team.sp, hp, max: hp, shown: hp, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, air: false, alive: true, mesh: m, walk: 0, speed: 8.8 * C.speed, fuel: 0, kills: 0, hurtT: 0 };
+  const u = { team, name: d.name, cls: d.cls, lvl: lv, ref: d, sp: team.sp, hp, max: hp, shown: hp, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, air: false, alive: true, mesh: m, walk: 0, speed: 10 * C.speed, fuel: 0, kills: 0, hurtT: 0 };
   u.ammo = Object.assign({}, BASE, C.kit[lv]); World.group.add(m); G.units.push(u); team.units.push(u); return u;
 }
 function startBattle(cfg) {
@@ -17,11 +17,11 @@ function startBattle(cfg) {
   cfg.teams.forEach((t, i) => { const team = { ...t, i, units: [], idx: -1 }; G.teams.push(team); t.squad.forEach(d => newUnit(team, d)); });
   const r = rng(cfg.map.seed * 7 + (cfg.salt || 0)), a0 = r() * 6.28;
   G.teams.forEach((T, i) => T.units.forEach(u => {
-    for (let k = 0; k < 400; k++) { const a = a0 + i * Math.PI + (r() - .5) * 2.3, d = 10 + r() * Math.min(38 * K - 12, 18 + T.units.length * 9), x = Math.sin(a) * d, z = Math.cos(a) * d, y = World.heightAt(x, z), gap = k < 250 ? 7 : 3;
+    for (let k = 0; k < 400; k++) { const n = G.teams.length, a = a0 + i * 6.283 / n + (r() - .5) * (n > 2 ? 3.4 / n : 1.7), d = 26 + r() * Math.min(38 * K - 30, 26 + T.units.length * 7), x = Math.sin(a) * d, z = Math.cos(a) * d, y = World.heightAt(x, z), gap = k < 250 ? 7 : 3;
       if (y < 1.2 || World.slopeAt(x, z) > .7 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.3) || G.units.some(o => o !== u && o.y > 0 && Math.hypot(o.x - x, o.z - z) < gap)) continue; u.x = x; u.y = y; u.z = z; break; }
     u.yaw = Math.atan2(-u.x, -u.z); place(u);
   }));
-  for (let i = 0; i < 3; i++) dropCrate(true);
+  for (let i = 0; i < 2 * G.teams.length; i++) dropCrate(true);
   UI.battle(); G.phase = 'pause'; G.cam.mode = 'over'; Scene.intro(cfg, () => nextTurn(0));
 }
 function place(u) { u.mesh.position.set(u.x, u.y, u.z); u.mesh.rotation.y = u.yaw; }
@@ -31,9 +31,9 @@ const dirOf = (yaw, p) => new V3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.
 // ---------- Zugfolge ----------
 function nextTurn(first) {
   if (checkEnd()) return;
-  let ti = first !== undefined ? first : (G.cur ? (G.cur.team.i + 1) % G.teams.length : 0); const T = G.teams[ti];
+  let ti = first !== undefined ? first : 0, wrap = first !== undefined; if (first === undefined && G.cur) { ti = G.cur.team.i; do { ti = (ti + 1) % G.teams.length; if (!ti) wrap = true; } while (!alive(G.teams[ti]).length); } const T = G.teams[ti]; // ausgeschiedene Vereine überspringen
   do { T.idx = (T.idx + 1) % T.units.length; } while (!T.units[T.idx].alive);
-  const u = G.cur = T.units[T.idx]; G.turnNo++; if (ti === 0) G.round++;
+  const u = G.cur = T.units[T.idx]; G.turnNo++; if (wrap) G.round++; u.picked = 0;
   G.units.forEach(q => { q.boostOn = false; }); G.burned = false; G.quip = null; G.said2 = false; G.hurry = false; for (const f of G.fires) f.turns--; G.fires = G.fires.filter(f => f.turns > 0); G.zepWait = (G.zepWait || 0) - 1; if (G.turnNo > 1 && G.zepWait <= 0 && Math.random() < .45) { G.zepWait = 3; startZep(); } // im Schnitt etwa jeder vierte Zug
   if (G.round >= 14) { World.waterGoal += .22; if (!G.seaMsg) { G.seaMsg = true; UI.toast('Der Nachbar hat den Hahn aufgelassen: Das Wasser steigt!'); } }
   G.scoping = false; G.scope = 0; G.breath = false; G.burst = G.bullet = null; G.aimT = G.zoomT = 0; G.charge = 0; G.charging = false; G.pitch = .5; setWeapon(DEFAULT); G.time = TURN; G.ai = null; G.lastHit = false; In.fire = false; In.mx = In.my = 0;
@@ -85,24 +85,24 @@ function launch(id, o, v, owner) { const p = { id, W: WEAPONS[id], x: o.x, y: o.
 // Ein Schritt Flugbahn. Wird auch von Vorschau und Computergegner benutzt.
 function advance(p, dt) {
   p.t += dt; const W = p.W; if (p.stuck) return p.t > W.fuse ? 'hit' : null; p.vy -= GRAV * (W.g || 1) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-  if (p.y < World.water) return 'water'; if (Math.abs(p.x) > 158 || Math.abs(p.z) > 158) return 'water'; if (W.apex && p.t > .35 && p.vy < 0) return 'hit';
+  if (p.y < World.water) return 'water'; if (Math.abs(p.x) > 212 || Math.abs(p.z) > 212) return 'water'; if (W.apex && p.t > .35 && p.vy < 0) return 'hit';
   if (W.sticky) { // bleibt an Boden, Requisiten und Tieren hängen
-    if (p.y < World.heightAt(p.x, p.z) + .25 || World.props.some(q => p.y < q.top + .1 && p.y > q.y - 1 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + .25) || G.units.some(u => u.alive && (u !== p.owner || p.t > .35) && Math.abs(p.y - u.y - .95) < 1.15 && Math.hypot(p.x - u.x, p.z - u.z) < .9)) { p.stuck = p.bounced = true; p.vx = p.vy = p.vz = 0; p.y = Math.max(p.y, World.heightAt(p.x, p.z) + .25); }
+    if (p.y < World.heightAt(p.x, p.z) + .25 || World.near(p.x, p.z).some(q => p.y < q.top + .1 && p.y > q.y - 1 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + .25) || G.units.some(u => u.alive && (u !== p.owner || p.t > .35) && Math.abs(p.y - u.y - .95) < 1.15 && Math.hypot(p.x - u.x, p.z - u.z) < .9)) { p.stuck = p.bounced = true; p.vx = p.vy = p.vz = 0; p.y = Math.max(p.y, World.heightAt(p.x, p.z) + .25); }
     return p.t > W.fuse ? 'hit' : null;
   }
   if (W.kind === 'bounce') {
     const g = World.heightAt(p.x, p.z) + .3; if (p.y < g) { const e = .5, nx = World.heightAt(p.x - e, p.z) - World.heightAt(p.x + e, p.z), nz = World.heightAt(p.x, p.z - e) - World.heightAt(p.x, p.z + e), l = Math.hypot(nx, 1, nz), a = nx / l, b = 1 / l, c = nz / l, d = p.vx * a + p.vy * b + p.vz * c; p.y = g; if (d < 0) { p.vx -= 1.45 * d * a; p.vy -= 1.45 * d * b; p.vz -= 1.45 * d * c; p.vx *= .8; p.vz *= .8; p.vy *= .95; if (d < -2.5) p.bounced = true; } }
-    for (const q of World.props) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < q.r + .3 && p.y < q.top && p.y > q.y - 1) { if (p.y > q.top - .5 && p.vy < 0) { p.y = q.top; p.vy *= -.45; } else { const a = dx / (d || 1), c = dz / (d || 1), k = p.vx * a + p.vz * c; p.x = q.x + a * (q.r + .31); p.z = q.z + c * (q.r + .31); if (k < 0) { p.vx -= 1.5 * k * a; p.vz -= 1.5 * k * c; } } } }
+    for (const q of World.near(p.x, p.z)) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < q.r + .3 && p.y < q.top && p.y > q.y - 1) { if (p.y > q.top - .5 && p.vy < 0) { p.y = q.top; p.vy *= -.45; } else { const a = dx / (d || 1), c = dz / (d || 1), k = p.vx * a + p.vz * c; p.x = q.x + a * (q.r + .31); p.z = q.z + c * (q.r + .31); if (k < 0) { p.vx -= 1.5 * k * a; p.vz -= 1.5 * k * c; } } } }
     return p.t > W.fuse ? 'hit' : null;
   }
   if (p.y < World.heightAt(p.x, p.z) + .1) return 'hit';
-  for (const q of World.props) if (p.y < q.top && p.y > q.y - 1 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + .15) return 'hit';
+  for (const q of World.near(p.x, p.z)) if (p.y < q.top && p.y > q.y - 1 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + .15) return 'hit';
   for (const u of G.units) if (u.alive && (u !== p.owner || p.t > .35) && Math.abs(p.y - u.y - .95) < 1.15 && Math.hypot(p.x - u.x, p.z - u.z) < .85) return 'hit';
   return null;
 }
 // Zielrichtung im Zielfernrohr, mit Schwanken
 function scopeRay(u) { const d = dirOf(u.yaw + (G.swx || 0), G.pitch + (G.swy || 0)); return { d, o: new V3(u.x + d.x * .9, u.y + 1.72, u.z + d.z * .9) }; }
-function rayLen(u, o, d, R) { let i = 0; for (; i < R; i += .35) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (y < World.heightAt(x, z) || G.units.some(e => e !== u && e.alive && Math.abs(y - e.y - .95) < 1.05 && Math.hypot(x - e.x, z - e.z) < .8) || World.props.some(p => y < p.top && y > p.y && Math.hypot(x - p.x, z - p.z) < p.r)) break; } return i; }
+function rayLen(u, o, d, R) { let i = 0; for (; i < R; i += .35) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (y < World.heightAt(x, z) || G.units.some(e => e !== u && e.alive && Math.abs(y - e.y - .95) < 1.05 && Math.hypot(x - e.x, z - e.z) < .8) || World.near(x, z).some(p => y < p.top && y > p.y && Math.hypot(x - p.x, z - p.z) < p.r)) break; } return i; }
 // Die Kamera reitet auf der Kugel mit, bis sie einschlägt: langsam aus dem Lauf, schnell durch die Mitte, Zeitlupe vor dem Ziel
 function stepBullet(dt) {
   const B = G.bullet; if (!B) return; B.t += dt; if (B.t < 0) return; if (!B.cut) { B.cut = true; G.scoping = false; G.scope = 0; World.group.add(B.m); G.shake = 0; Snd.noise(1.1, 900, .16, .8, 'bandpass', 0, 2600); }
@@ -136,7 +136,7 @@ function stepScope(dt) {
 function pellet(u, o, d, W) {
   let i = 0; for (; i < W.range; i += .35) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (i % 2 < .35) FX.add(x, y, z, d.x * 6, d.y * 6, d.z * 6, .07, .16, W.wet ? '#bdeaff' : W.snd ? '#ffe9a0' : '#a6e05a', 0);
     const e = G.units.find(e => e !== u && e.alive && Math.abs(y - e.y - .95) < 1.05 && Math.hypot(x - e.x, z - e.z) < .8); if (e) { const head = W.head && y - e.y > 1.35; if (head) { UI.toast('Kopftreffer!'); Snd.clang(); } hurt(e, Math.max(1, Math.round(W.dmg * (head ? 1.5 : 1) * (W.kind === 'scope' ? 1 : lerp(1, .5, i / W.range)))), u); push(e, d.x * W.knock, 1.2, d.z * W.knock); FX.bits(x, y, z, W.wet ? '#bdeaff' : W.snd ? '#fff3c4' : '#a6e05a', 3, 4); return; }
-    const p = World.props.find(p => y < p.top && y > p.y && Math.hypot(x - p.x, z - p.z) < p.r); if (p) { hitProp(p, W.dmg, u); FX.bits(x, y, z, PROPS[p.kind].bits, 3, 4); return; }
+    const p = World.near(x, z).find(p => y < p.top && y > p.y && Math.hypot(x - p.x, z - p.z) < p.r); if (p) { hitProp(p, W.dmg, u); FX.bits(x, y, z, PROPS[p.kind].bits, 3, 4); return; }
     if (y < World.heightAt(x, z)) { FX.bits(x, y + .1, z, World.map.earth, 3, 3); return; } }
 }
 function hitProp(p, dmg, by) { if (p.dead) return; p.hp -= dmg; if (p.hp > 0) return; p.dead = true; World.killProp(p); if (p.boom) setTimeout(() => { if (World.map) explode(p.x, p.y + .7, p.z, { r: 5, dmg: 36, knock: 13 }, by); }, 130); }
@@ -156,7 +156,9 @@ function goHome(u, wet) {
   if (!u.alive) return; u.alive = false; u.hp = 0; speak(u, wet ? 'wet' : 'out', { prio: 7 }); const by = u.killer; if (by && by.alive && by.team !== u.team) G.quip = { u: by, t: 0 }; FX.puff(u.x, u.y + .8, u.z, '#ffffff', 26, .55); World.group.remove(u.mesh); UI.bars();
   if (!wet) { const s = makeSign(); s.position.set(u.x, World.groundAt(u.x, u.z, u.y + 1), u.z); s.rotation.y = Math.atan2(G.cam.p.x - u.x, G.cam.p.z - u.z); World.group.add(s); u.sign = s; }
 }
-function dropCrate(quiet) { for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, d = Math.random() * 30, x = Math.sin(a) * d, z = Math.cos(a) * d; if (World.heightAt(x, z) < 1.2 || World.slopeAt(x, z) > .6 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1)) continue; if (quiet && G.units.some(u => Math.hypot(u.x - x, u.z - z) < 5)) continue; const bag = Object.keys(CRATES).flatMap(t => Array(CRATES[t].p).fill(t)), type = pick(bag), m = makeCrate(type); m.userData.chute.visible = !quiet; World.group.add(m); G.crates.push({ x, z, y: quiet ? World.heightAt(x, z) : 34, type, m }); if (!quiet) UI.toast(`Von oben segelt herab: ${CRATES[type].name}`); return; } }
+// Kisten liegen weit auseinander: gap ist der Mindestabstand zur nächsten
+const apart = (x, z, gap) => !G.crates.some(c => Math.hypot((c.tx === undefined ? c.x : c.tx) - x, (c.tz === undefined ? c.z : c.tz) - z) < gap);
+function dropCrate(quiet) { for (let k = 0; k < 160; k++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 37 * K, x = Math.sin(a) * d, z = Math.cos(a) * d; if (!apart(x, z, k < 110 ? 48 : 30) || G.units.some(u => u.alive && Math.hypot(u.x - x, u.z - z) < 12)) continue; if (spawnCrate(x, z, quiet ? World.heightAt(x, z) : 34)) { const c = G.crates[G.crates.length - 1]; c.m.userData.chute.visible = !quiet; return; } } }
 
 // ---------- Schritt pro Einheit ----------
 function stepUnit(u, dt) {
@@ -177,7 +179,7 @@ function stepUnit(u, dt) {
   if (u.y < World.water - .55) { FX.splash(u.x, u.z); Snd.splash(); goHome(u, true); if (u === G.cur) endAction(); return; }
   // Harkenfallen und Kisten
   for (const t of G.traps) if (t.arm <= 0 && Math.abs(u.y - World.heightAt(t.x, t.z)) < 1 && Math.hypot(t.x - u.x, t.z - u.z) < 1.15) { G.traps.splice(G.traps.indexOf(t), 1); World.group.remove(t.m); if (t.id === 'mine') { Snd.tick(); say(u, 'tread'); explode(t.x, World.heightAt(t.x, t.z) + .3, t.z, WEAPONS.mine, t.owner); if (u === G.cur) endAction(); break; } Snd.clang(); FX.bits(u.x, u.y + 1.4, u.z, '#ffd23a', 12, 6); hurt(u, WEAPONS.rechen.dmg, t.owner); push(u, -Math.sin(u.face || u.yaw) * 7, WEAPONS.rechen.knock * .8, -Math.cos(u.face || u.yaw) * 7); setTimeout(() => u.alive && say(u, 'rake'), 300); if (u === G.cur) endAction(); break; }
-  for (const c of G.crates) if (Math.abs(c.y - u.y) < 1.8 && Math.hypot(c.x - u.x, c.z - u.z) < 1.5) { G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); openCrate(u, c); break; }
+  for (const c of G.crates) if (Math.abs(c.y - u.y) < 1.8 && Math.hypot(c.x - u.x, c.z - u.z) < 1.5) { if ((u.picked || 0) >= 2) { if (u === G.cur && !u.full) { u.full = true; setTimeout(() => { u.full = false; }, 4000); UI.toast('Hände voll! Mehr als zwei Kisten pro Zug kannst du nicht tragen.'); } break; } u.picked = (u.picked || 0) + 1; G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); openCrate(u, c); break; }
   // Pose
   const aim = u === G.cur && (G.phase === 'aim' || G.phase === 'flight' || G.phase === 'intro'), want = aim && !mv ? u.yaw : mv ? u.face : u.yaw; if (mv && !aim) u.yaw = want; let dy = want - u.mesh.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.mesh.rotation.y += dy * Math.min(1, dt * 14);
   u.mesh.position.set(u.x, u.y, u.z); const w = mv ? Math.sin(u.walk) : 0, T = G.clock + u.x; ud.footL.position.set(-.25, mv ? Math.max(0, w) * .22 : 0, w * .28); ud.footR.position.set(.25, mv ? Math.max(0, -w) * .22 : 0, -w * .28);
@@ -189,22 +191,27 @@ function stepUnit(u, dt) {
 function spawnCrate(x, z, y, type) {
   if (World.heightAt(x, z) < World.water + 1 || World.slopeAt(x, z) > .7 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1)) return false;
   const bag = Object.keys(CRATES).flatMap(t => Array(CRATES[t].p).fill(t)); type = type || pick(bag); const m = makeCrate(type); World.group.add(m); G.crates.push({ x, z, y, type, m });
-  if (G.crates.length > 16) { const o = G.crates.shift(); World.group.remove(o.m); FX.puff(o.x, o.y + .5, o.z, '#ffffff', 8, .3); } return true;
+  if (G.crates.length > 22) { const o = G.crates.shift(); World.group.remove(o.m); FX.puff(o.x, o.y + .5, o.z, '#ffffff', 8, .3); } return true;
 }
 const ZEP_SHOW = 7.2; // so lange bleibt die Kamera beim Zeppelin
 function startZep() {
   if (G.zep) World.group.remove(G.zep.m);
   // Lostopf: Jeder Verein kommt einmal dran, bevor neu gemischt wird. So wird nie einer bevorzugt
-  if (!G.zepBag || !G.zepBag.length) { G.zepBag = G.teams.map((_, i) => i); if (Math.random() < .5) G.zepBag.reverse(); if (G.zepBag[0] === G.zepLast) G.zepBag.reverse(); } G.zepLast = G.zepBag.shift();
+  if (!G.zepBag || !G.zepBag.length) { G.zepBag = G.teams.map((_, i) => i); for (let i = G.zepBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [G.zepBag[i], G.zepBag[j]] = [G.zepBag[j], G.zepBag[i]]; } if (G.zepBag[0] === G.zepLast) G.zepBag.push(G.zepBag.shift()); } while (G.zepBag.length > 1 && !alive(G.teams[G.zepBag[0]]).length) G.zepBag.shift(); G.zepLast = G.zepBag.shift(); if (!alive(G.teams[G.zepLast]).length) G.zepLast = G.cur.team.i;
   const T = G.teams[G.zepLast], o = pick(alive(T)), a = Math.random() * 6.283, dx = Math.sin(a), dz = Math.cos(a), m = makeZeppelin(); m.rotation.y = a; m.scale.setScalar(1.35); World.group.add(m);
-  G.zep = { m, dx, dz, x: o.x - dx * 58, z: o.z - dz * 58, y: Math.max(26, World.heightAt(o.x, o.z) + 22), tx: o.x, ty: o.y, tz: o.z, s: 0, left: 8, n: 0, next: 38, show: true, team: G.zepLast }; UI.toast(`Ein Zeppelin fliegt zu ${TEAMS[T.sp].name}!`, 4500);
+  G.zep = { m, dx, dz, x: o.x - dx * 58, z: o.z - dz * 58, y: Math.max(26, World.heightAt(o.x, o.z) + 22), tx: o.x, ty: o.y, tz: o.z, s: 0, left: 8, n: 0, next: 38, spots: zepSpots(o), show: true, team: G.zepLast }; UI.toast(`Ein Zeppelin fliegt zu ${TEAMS[T.sp].name}!`, 4500);
+}
+// Landeplätze: im Kreis verteilt, 14 bis 75 Schritt vom Tier entfernt und mindestens 26 voneinander
+function zepSpots(o) {
+  const L = [], a0 = Math.random() * 6.283; for (let i = 0; i < 8; i++) for (let k = 0; k < 240; k++) { const a = k < 90 ? a0 + i * 2.4 + (Math.random() - .5) * (.5 + k * .06) : Math.random() * 6.283, d = k < 90 ? (i ? 26 + i * 6 : 14) + Math.random() * (10 + k * .3) : 18 + Math.random() * 72, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, gap = k < 160 ? 26 : 19; if (World.heightAt(x, z) < World.water + 1.2 || World.slopeAt(x, z) > .65 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.3) || !apart(x, z, gap) || L.some(q => Math.hypot(q.x - x, q.z - z) < gap)) continue; L.push({ x, z }); break; }
+  return L;
 }
 function stepZep(dt) {
   const q = G.zep; if (!q) return; const v = (q.show ? 12.5 : 20) * dt; q.x += q.dx * v; q.z += q.dz * v; q.s += v; q.m.position.set(q.x, q.y + Math.sin(G.clock * .9) * .4, q.z); q.m.rotation.z = Math.sin(G.clock * .7) * .03; for (const p of q.m.userData.props) p.rotation.z += dt * 24;
   q.hum = (q.hum || 0) - dt; if (q.hum < 0 && !G.over) { q.hum = .24; Snd.tone(74, 70, .3, 'sawtooth', .06); }
   if (!q.spoke && !q.show && G.phase === 'aim') { q.spoke = true; if (Math.random() < .55) radio(); }
-  // Acht Kisten rund um das überflogene Tier, die ersten beiden sind Waffenkisten
-  if (q.left > 0 && q.s > q.next) { for (let k = 0; k < 30; k++) { const w = (Math.random() - .5) * (14 + k), f = (Math.random() - .5) * (3 + k * .6); if (spawnCrate(q.x + q.dz * w + q.dx * f, q.z - q.dx * w + q.dz * f, q.y - 6, q.n < 2 ? 'geraet' : null)) { q.n++; Snd.jump(); break; } } q.left--; q.next = q.s + 4.6; }
+  // Acht Kisten, die ersten beiden sind Waffenkisten. Der Wind trägt sie am Schirm weit auseinander
+  if (q.left > 0 && q.s > q.next) { const g = q.spots[8 - q.left]; if (g) { const y = q.y - 6, type = q.n < 2 ? 'geraet' : null; if (spawnCrate(g.x, g.z, y, type)) { const c = G.crates[G.crates.length - 1], T = Math.max(1, (y - World.groundAt(g.x, g.z, 60)) / 6.5); c.tx = g.x; c.tz = g.z; c.x = q.x; c.z = q.z; c.wx = (g.x - q.x) / T; c.wz = (g.z - q.z) / T; q.n++; Snd.jump(); } } q.left--; q.next = q.s + 4.6; }
   if (q.s > 260) { World.group.remove(q.m); G.zep = null; }
 }
 function stepFires(dt) { for (const f of G.fires) { if (Math.random() > dt * 34) continue; const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d, y = World.heightAt(x, z); if (y > World.water) FX.add(x, y + .15, z, 0, 2 + Math.random() * 2, 0, .22 + Math.random() * .3, .5 + Math.random() * .4, pick(['#ff8a1c', '#ffc629', '#e5392a', '#5a5048']), -1, 1); } }
@@ -217,7 +224,7 @@ function openCrate(u, c) {
 }
 function slide(u, dt) { const e = .6, gx = World.heightAt(u.x - e, u.z) - World.heightAt(u.x + e, u.z), gz = World.heightAt(u.x, u.z - e) - World.heightAt(u.x, u.z + e), l = Math.hypot(gx, gz) || 1; u.vx = clamp(u.vx + gx / l * 14 * dt, -9, 9); u.vz = clamp(u.vz + gz / l * 14 * dt, -9, 9); }
 function bump(u, air) {
-  for (const p of World.props) { const dx = u.x - p.x, dz = u.z - p.z, d = Math.hypot(dx, dz), R = p.r + .5; if (d < R && u.y < p.top - .45 && u.y > p.y - 2) { const a = dx / (d || 1), c = dz / (d || 1); u.x = p.x + a * R; u.z = p.z + c * R; if (air) { const k = u.vx * a + u.vz * c; if (k < 0) { u.vx -= 1.4 * k * a; u.vz -= 1.4 * k * c; } } } }
+  for (const p of World.near(u.x, u.z)) { const dx = u.x - p.x, dz = u.z - p.z, d = Math.hypot(dx, dz), R = p.r + .5; if (d < R && u.y < p.top - .45 && u.y > p.y - 2) { const a = dx / (d || 1), c = dz / (d || 1); u.x = p.x + a * R; u.z = p.z + c * R; if (air) { const k = u.vx * a + u.vz * c; if (k < 0) { u.vx -= 1.4 * k * a; u.vz -= 1.4 * k * c; } } } }
   if (!air) for (const o of G.units) if (o !== u && o.alive) { const dx = u.x - o.x, dz = u.z - o.z, d = Math.hypot(dx, dz); if (d < 1.1 && Math.abs(o.y - u.y) < 1.6) { u.x = o.x + dx / (d || 1) * 1.1; u.z = o.z + dz / (d || 1) * 1.1; } }
 }
 function stepProj(dt) {
@@ -239,7 +246,8 @@ function planShot(u) {
   let best = null; const err = u.team.err;
   const opts = ['rakete', 'moersergr', 'granate', 'granatwerfer', 'riese', 'ruebe', 'chili', 'moerser', 'bienen', 'gurke', 'schnecke', 'melone', 'zwerg', 'kartoffel'].filter(w => u.ammo[w] > 0), P = [.2, .42, .65, .85, 1.08], C = { x: u.x, z: u.z };
   const rate = (x, y, z, W) => { let s = 0; for (const o of G.units) if (o.alive) { const d = Math.hypot(o.x - x, o.y + .9 - y, o.z - z); if (d > W.r + .8) continue; const dm = Math.min(o.hp, W.dmg * clamp(1.15 - d / (W.r + .8), 0, 1)); s += o === u ? -dm * 1.8 : o.team === u.team ? -dm * 1.3 : dm + (dm >= o.hp ? 25 : 0); } return s; };
-  for (const e of G.units) if (e.alive && e.team !== u.team) {
+  const foes = G.units.filter(e => e.alive && e.team !== u.team).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)).slice(0, 5);
+  for (const e of foes) {
     const yaw = Math.atan2(e.x - C.x, e.z - C.z), D = Math.hypot(e.x - C.x, e.z - C.z);
     for (const w of opts) for (const p of P) { const W = WEAPONS[w], d = dirOf(yaw, p), o = muzzle(u, d), R = D - .95 * Math.cos(p), h = e.y + .6 - o.y, q = 2 * Math.cos(p) ** 2 * (R * Math.tan(p) - h); if (q <= 0) continue; const v = Math.sqrt(GRAV * (W.g || 1) * R * R / q);
       for (const k of W.kind === 'bounce' && !W.sticky ? [.7, .82, .94] : [1]) { const pw = (v * k - W.vmin) / (W.vmax - W.vmin); if (pw < 0 || pw > 1) continue; const s = { W, x: o.x, y: o.y, z: o.z, vx: d.x * v * k, vy: d.y * v * k, vz: d.z * v * k, t: 0, owner: u }; let r = null, n = 0; while (!(r = advance(s, .035)) && n++ < 220); if (r !== 'hit') continue; const sc = rate(s.x, s.y, s.z, W.split ? { r: 5.5, dmg: 52 } : W) - (u.ammo[w] === Infinity ? 0 : 5) + Math.random() * 4; if (!best || sc > best.sc) best = { sc, w, yaw, p, pw }; } }
@@ -248,7 +256,7 @@ function planShot(u) {
     if (D < 2.8 && Math.abs(e.y - u.y) < 2) { const sc = 36 + Math.random() * 8 + (e.hp <= 30 ? 25 : 0); if (!best || sc > best.sc) best = { sc, w: 'schaufel', yaw, p: .1, pw: 0 }; }
     else if (D < 115) {
       const p = Math.atan2(e.y + .95 - (u.y + 1.5), D), d = dirOf(yaw, p), o = { x: u.x + d.x, y: u.y + 1.5, z: u.z + d.z }; let ok = true;
-      for (let i = 1; i < D - 1.8; i += .5) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (y < World.heightAt(x, z) + .1 || World.props.some(q => y < q.top && Math.hypot(q.x - x, q.z - z) < q.r + .15) || G.units.some(a => a !== u && a !== e && a.alive && Math.abs(a.y + .9 - y) < 1.1 && Math.hypot(a.x - x, a.z - z) < 1)) { ok = false; break; } }
+      for (let i = 1; i < D - 1.8; i += .5) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (y < World.heightAt(x, z) + .1 || World.near(x, z).some(q => y < q.top && Math.hypot(q.x - x, q.z - z) < q.r + .15) || G.units.some(a => a !== u && a !== e && a.alive && Math.abs(a.y + .9 - y) < 1.1 && Math.hypot(a.x - x, a.z - z) < 1)) { ok = false; break; } }
       if (ok) for (const [w, far, val] of [['flammen', 8, 62], ['schrot', 13, 54 * (1 - D / 30)], ['mg', 34, 44 * (1 - D / 90)], ['sniper', 115, 40], ['pistole', 34, 20 * (1 - D / 90)], ['erbse', 15, 36 * (1 - D / 26)]]) if (u.ammo[w] > 0 && D < far) { const sc = Math.min(val, e.hp) + (e.hp <= val ? 24 : 0) + Math.random() * 6; if (!best || sc > best.sc) best = { sc, w, yaw, p, pw: 0 }; }
     }
   }
@@ -259,7 +267,7 @@ function planShot(u) {
 }
 function stepAI(dt) {
   const u = G.cur, A = G.ai; A.t += dt; In.mx = In.my = 0; G.camYaw = u.yaw;
-  if (A.st === 'think' && !A.shop && A.t > .5) { A.shop = true; const c = G.crates.filter(c => World.heightAt(c.x, c.z) > World.water + .5).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; if (c && Math.hypot(c.x - u.x, c.z - u.z) < 38 && Math.random() < .75) { A.st = 'walk'; A.t = 0; A.off = 0; A.lx = u.x; A.lz = u.z; A.goal = c; A.fetch = c; } }
+  if (A.st === 'think' && !A.shop && A.t > .5) { A.shop = true; const c = G.crates.filter(c => World.heightAt(c.x, c.z) > World.water + .5).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; if (c && Math.hypot(c.x - u.x, c.z - u.z) < 48 && (u.picked || 0) < 2 && Math.random() < .75) { A.st = 'walk'; A.t = 0; A.off = 0; A.lx = u.x; A.lz = u.z; A.goal = c; A.fetch = c; } }
   else if (A.st === 'think' && A.t > .7) { A.plan = planShot(u); if (A.plan && A.plan.sc > (A.walked > 5 ? 3 : 15) || A.walked > 9) { A.st = A.plan ? 'aim' : 'rest'; A.t = 0; if (A.plan) setWeapon(A.plan.w); } else { A.st = 'walk'; A.t = 0; A.off = 0; A.lx = u.x; A.lz = u.z; A.goal = G.crates.find(c => c.y < 20 && Math.hypot(c.x - u.x, c.z - u.z) < 22) || nearestEnemy(u); } }
   else if (A.st === 'walk') { const g = A.goal, yaw = Math.atan2(g.x - u.x, g.z - u.z) + A.off, dy = Math.atan2(Math.sin(yaw - u.yaw), Math.cos(yaw - u.yaw)); u.yaw += dy * Math.min(1, dt * 5); G.camYaw = u.yaw; In.my = 1; A.walked += dt; A.chk = (A.chk || 0) + dt; if (A.chk > .5) { A.chk = 0; if (Math.hypot(u.x - A.lx, u.z - A.lz) < 1.1) { A.off = (Math.random() < .5 ? -1 : 1) * (.9 + Math.random() * .9); In.jump = Math.random() < .6; } else A.off *= .4; A.lx = u.x; A.lz = u.z; } if (A.fetch ? !G.crates.includes(A.fetch) || A.t > 6 : A.t > 2.4 || Math.hypot(g.x - u.x, g.z - u.z) < 2.3) { if (A.fetch) { A.fetch = null; A.walked = Math.min(A.walked, 3); } A.st = 'think'; A.t = .3; } }
   else if (A.st === 'aim') { const P = A.plan, dy = Math.atan2(Math.sin(P.yaw - u.yaw), Math.cos(P.yaw - u.yaw)), k = Math.min(1, dt * 5); u.yaw += dy * k; G.pitch += (P.p - G.pitch) * k; if (A.t > 1.15) { u.yaw = P.yaw; G.pitch = P.p; const W = WEAPONS[P.w]; if (W.vmax) { G.charging = true; A.st = 'charge'; G.charge = 0; } else shoot(0); } }
@@ -284,7 +292,7 @@ function step(dt) {
   if (G.phase === 'flight' && !G.proj.length && !G.burst && !G.bullet && G.t > (WEAPONS[G.weapon].kind === 'scope' ? 1 : .7)) endAction();
   for (const q of G.units) stepUnit(q, dt); stepProj(dt);
   for (const t of G.traps) t.arm -= dt;
-  for (const c of G.crates) { const g = World.groundAt(c.x, c.z, 60); if (c.y > g) { c.y = Math.max(g, c.y - dt * 6.5); c.m.rotation.z = Math.sin(G.clock * 2) * .13; if (c.y <= g) { c.m.rotation.z = 0; c.m.userData.chute.visible = false; Snd.bounce(); } } else c.y = g; if (g < World.water) { FX.splash(c.x, c.z); World.group.remove(c.m); G.crates.splice(G.crates.indexOf(c), 1); break; } c.m.position.set(c.x, c.y, c.z); }
+  for (const c of G.crates) { const g = c.wx === undefined ? World.groundAt(c.x, c.z, 60) : World.groundAt(c.tx, c.tz, 60); if (c.y > g + .01) { if (c.wx !== undefined) { const n = Math.min(1, Math.hypot(c.tx - c.x, c.tz - c.z) / (Math.hypot(c.wx, c.wz) * dt || 1)); c.x += c.wx * dt * n; c.z += c.wz * dt * n; } c.y = Math.max(g, c.y - dt * 6.5); if (c.y <= g && c.tx !== undefined) { c.x = c.tx; c.z = c.tz; c.wx = undefined; } c.m.rotation.z = Math.sin(G.clock * 2) * .13; if (c.y <= g) { c.m.rotation.z = 0; c.m.userData.chute.visible = false; Snd.bounce(); } } else c.y = g; if (g < World.water && c.y <= World.water + .1) { FX.splash(c.x, c.z); World.group.remove(c.m); G.crates.splice(G.crates.indexOf(c), 1); break; } c.m.position.set(c.x, c.y, c.z); }
   G.boomT = (G.boomT || 0) + dt;
   if (G.phase === 'settle') { const busy = G.proj.length || G.units.some(q => q.alive && q.air) || G.boomT < 1 || Talk.busy() && Talk.prio > 5; if (G.quip && !Talk.busy() && G.boomT > .5) { const q = G.quip; G.quip = null; if (q.u.alive) { say(q.u, 'kill', .85); return; } } if (busy && G.t < 9) return; if (!G.burned) { G.burned = true; if (burn()) { G.boomT = 0; return; } } const out = G.units.find(q => q.alive && q.hp <= 0); if (out) { G.cam.mode = 'at'; G.cam.at = new V3(out.x, out.y + 1, out.z); if (!G.outT) G.outT = G.clock; if (G.clock - G.outT > .7) { G.outT = 0; goHome(out); G.boomT = 0; } return; }
     if (G.shooter === u && u.alive && !G.said) { G.said = true; if (G.selfHit) say(u, 'self'); else if (!G.lastHit && G.shotKind) say(u, 'miss', .75); } if (G.t > 1.4) { G.said = false; G.selfHit = false; G.shotKind = null; G.shooter = null; nextTurn(); } }
@@ -292,7 +300,7 @@ function step(dt) {
 }
 
 // ---------- Kamera und Zielhilfe ----------
-const Cam = new THREE.PerspectiveCamera(58, 1, .1, 950);
+const Cam = new THREE.PerspectiveCamera(58, 1, .1, 1250);
 const Arc = { n: 26, build() { this.m = new THREE.InstancedMesh(GEO.lo, new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), this.n); this.m.frustumCulled = false; World.scene.add(this.m); this.M = new THREE.Matrix4(); },
   update() { const u = G.cur, W = WEAPONS[G.weapon], on = G.phase === 'aim' && u && !u.team.ai && W.kind !== 'melee' && W.kind !== 'heal' && W.kind !== 'rest' && W.kind !== 'jet' && W.kind !== 'trap' && W.kind !== 'wall' && W.kind !== 'scope'; this.m.visible = !!on; if (!on) return;
     const d = dirOf(u.yaw, W.kind === 'mower' ? 0 : G.pitch), o = muzzle(u, d), pw = G.charging ? G.charge : .45, v = lerp(W.vmin || 0, W.vmax || 0, pw), s = { W, x: o.x, y: o.y, z: o.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, t: 0, owner: u }; let dead = false; const at = (W.kind === 'air' || W.kind === 'tele') && airTarget(u, G.charging ? G.charge : .45);
@@ -319,5 +327,6 @@ function updateCam(dt) {
   const z = c.map || !u ? 0 : smooth(0, 1, G.scope); let fov = Cam.base || 56;
   if (z > 0 && G.phase !== 'title') { const s = scopeRay(u); s.d.y += G.kick * .035; const e = s.o.clone(), f = s.o.clone().addScaledVector(s.d, 30); p.lerp(e, z); l.lerp(f, z); k = lerp(k, 60, z); fov = lerp(fov, lerp(24, 6.5, smooth(0, 3.2, G.zoomT || 0)), z * z); } // erst grob, dann stetig näher heran
   for (const q of G.units) q.mesh.visible = !(q === u && G.scope > .45); if (Math.abs(Cam.fov - fov) > .01) { Cam.fov = fov; Cam.updateProjectionMatrix(); }
+  const F = World.scene.fog; if (F) { F.near = c.map ? 400 : World.fog[0]; F.far = c.map ? 900 : World.fog[1]; } // Übersicht ohne Dunst
   const q = 1 - Math.exp(-k * dt); c.p.lerp(p, q); c.l.lerp(l, q); Cam.position.copy(c.p); for (const o of World.props) o.mesh.visible = c.map || G.phase === 'title' || !(Math.hypot(o.x - c.p.x, o.z - c.p.z) < o.r + 2.4 && c.p.y < o.top + 2 && c.p.y > o.y - 1); /* nichts direkt vor der Linse */ G.shake = Math.max(0, G.shake - dt * 1.6); if (G.shake && !UI.calm) { Cam.position.x += (Math.random() - .5) * G.shake; Cam.position.y += (Math.random() - .5) * G.shake; } Cam.lookAt(c.l); if (c.map || G.phase === 'title') World.focus(0, 0); else World.focus(c.l.x, c.l.z);
 }

@@ -10,7 +10,7 @@ Auf dem iPad in Safari „Teilen“ und „Zum Home-Bildschirm“ wählen, dann 
 
 ## Handys als Controller
 
-Im Startmenü „Handys als Controller“ öffnen und den QR-Code mit dem Handy scannen. Es braucht weder App noch Konto. Die Geräte verbinden sich direkt über WebRTC, der öffentliche PeerJS-Dienst hilft nur beim Finden.
+Im Startmenü „Handys als Controller“ öffnen und den QR-Code mit bis zu vier Handys scannen. Es braucht weder App noch Konto. Die Geräte verbinden sich direkt über WebRTC, der öffentliche PeerJS-Dienst hilft nur beim Finden.
 
 ## Aufbau
 
