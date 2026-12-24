@@ -42,7 +42,7 @@ function nextTurn(first) {
   if (G.cfg.hotseat && !Pad.has(u.team.i + 1)) { G.phase = 'handover'; UI.handover(u, () => { G.phase = 'intro'; G.t = 0; }); }
 }
 function beginAim() { G.phase = 'aim'; say(G.cur, 'start', .8); if (G.cur.team.ai) G.ai = { t: 0, st: 'think', walked: 0 }; UI.controls(!G.cur.team.ai); }
-function endAction() { if (G.phase === 'settle' || G.phase === 'pause') return; G.phase = 'settle'; G.t = 0; G.charging = false; UI.controls(false); }
+function endAction() { if (Live.on || G.phase === 'settle' || G.phase === 'pause') return; G.phase = 'settle'; G.t = 0; G.charging = false; UI.controls(false); }
 function checkEnd() {
   const L = G.teams.filter(T => alive(T).length); if (L.length > 1) return false;
   G.over = true; G.phase = 'over'; G.winner = L[0] || null; G.t = 0; if (G.winner) { G.cur = alive(G.winner)[0]; say(G.cur, 'win', 1); } G.cam.mode = 'over'; UI.controls(false); const run = G.cfg; setTimeout(() => { if (G.cfg !== run || G.phase !== 'over') return; Scene.outro(G.winner, () => { G.phase = 'over'; UI.result(G.winner); }); }, G.noScene ? 1900 : 1500); return true;
@@ -149,10 +149,11 @@ function explode(x, y, z, W, by) {
 }
 function push(u, x, y, z) { u.vx += x; u.vy = Math.max(u.vy, 0) + y; u.vz += z; u.air = true; u.y += .06; }
 function hurt(u, n, by) {
-  if (!u.alive) return; if (by && by.boostOn && by !== u) n = Math.round(n * 1.6); u.hp = Math.max(0, u.hp - n); u.hurtT = .5; u.pend = (u.pend || 0) + n; clearTimeout(u.pt); u.pt = setTimeout(() => { UI.float(u, '-' + u.pend, '#ff5a4a'); u.pend = 0; }, 90);
+  if (!u.alive || Live.on && (u.safeT > 0 || G.over)) return; if (Live.on) { if (by && by.boostOn && by !== u) n = Math.round(n * 1.5); u.hp = Math.max(0, u.hp - n); u.hurtT = .35; Live.hurtBy(u, n, by); return; } if (by && by.boostOn && by !== u) n = Math.round(n * 1.6); u.hp = Math.max(0, u.hp - n); u.hurtT = .5; u.pend = (u.pend || 0) + n; clearTimeout(u.pt); u.pt = setTimeout(() => { UI.float(u, '-' + u.pend, '#ff5a4a'); u.pend = 0; }, 90);
   if (by && by !== u && by.team !== u.team) { G.lastHit = true; if (!u.hitBy) by.team.dealt = (by.team.dealt || 0) + n; } if (by === u) G.selfHit = true; if (u.hp > 0 && by !== u) setTimeout(() => u.alive && say(u, 'hurt', .6), 500); if (u.hp <= 0 && by && by !== u) { by.kills++; u.killer = by; } if (by && by !== u && by.team === u.team && !G.said2) { G.said2 = true; setTimeout(() => by.alive && say(by, 'friend'), 700); }
 }
 function goHome(u, wet) {
+  if (Live.on) { Live.out(u, wet); return; }
   if (!u.alive) return; u.alive = false; u.hp = 0; speak(u, wet ? 'wet' : 'out', { prio: 7 }); const by = u.killer; if (by && by.alive && by.team !== u.team) G.quip = { u: by, t: 0 }; FX.puff(u.x, u.y + .8, u.z, '#ffffff', 26, .55); World.group.remove(u.mesh); UI.bars();
   if (!wet) { const s = makeSign(); s.position.set(u.x, World.groundAt(u.x, u.z, u.y + 1), u.z); s.rotation.y = Math.atan2(G.cam.p.x - u.x, G.cam.p.z - u.z); World.group.add(s); u.sign = s; }
 }
@@ -179,9 +180,9 @@ function stepUnit(u, dt) {
   if (u.y < World.water - .55) { FX.splash(u.x, u.z); Snd.splash(); goHome(u, true); if (u === G.cur) endAction(); return; }
   // Harkenfallen und Kisten
   for (const t of G.traps) if (t.arm <= 0 && Math.abs(u.y - World.heightAt(t.x, t.z)) < 1 && Math.hypot(t.x - u.x, t.z - u.z) < 1.15) { G.traps.splice(G.traps.indexOf(t), 1); World.group.remove(t.m); if (t.id === 'mine') { Snd.tick(); say(u, 'tread'); explode(t.x, World.heightAt(t.x, t.z) + .3, t.z, WEAPONS.mine, t.owner); if (u === G.cur) endAction(); break; } Snd.clang(); FX.bits(u.x, u.y + 1.4, u.z, '#ffd23a', 12, 6); hurt(u, WEAPONS.rechen.dmg, t.owner); push(u, -Math.sin(u.face || u.yaw) * 7, WEAPONS.rechen.knock * .8, -Math.cos(u.face || u.yaw) * 7); setTimeout(() => u.alive && say(u, 'rake'), 300); if (u === G.cur) endAction(); break; }
-  for (const c of G.crates) if (Math.abs(c.y - u.y) < 1.8 && Math.hypot(c.x - u.x, c.z - u.z) < 1.5) { if ((u.picked || 0) >= 2) { if (u === G.cur && !u.full) { u.full = true; setTimeout(() => { u.full = false; }, 4000); UI.toast('Hände voll! Mehr als zwei Kisten pro Zug kannst du nicht tragen.'); } break; } u.picked = (u.picked || 0) + 1; G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); openCrate(u, c); break; }
+  for (const c of G.crates) if (Math.abs(c.y - u.y) < 1.8 && Math.hypot(c.x - u.x, c.z - u.z) < 1.5) { if ((u.picked || 0) >= 2) { if (u === G.cur && !u.full && !Live.on) { u.full = true; setTimeout(() => { u.full = false; }, 4000); UI.toast('Hände voll! Mehr als zwei Kisten pro Zug kannst du nicht tragen.'); } break; } u.picked = (u.picked || 0) + 1; G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); openCrate(u, c); break; }
   // Pose
-  const aim = u === G.cur && (G.phase === 'aim' || G.phase === 'flight' || G.phase === 'intro'), want = aim && !mv ? u.yaw : mv ? u.face : u.yaw; if (mv && !aim) u.yaw = want; let dy = want - u.mesh.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.mesh.rotation.y += dy * Math.min(1, dt * 14);
+  const aim = u === G.cur && (G.phase === 'aim' || G.phase === 'flight' || G.phase === 'intro'), want = aim && (!mv || Live.on) ? u.yaw : mv ? u.face : u.yaw; if (mv && !aim) u.yaw = want; let dy = want - u.mesh.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.mesh.rotation.y += dy * Math.min(1, dt * 14);
   u.mesh.position.set(u.x, u.y, u.z); const w = mv ? Math.sin(u.walk) : 0, T = G.clock + u.x; ud.footL.position.set(-.25, mv ? Math.max(0, w) * .22 : 0, w * .28); ud.footR.position.set(.25, mv ? Math.max(0, -w) * .22 : 0, -w * .28);
   u.squash = Math.max(0, (u.squash || 0) - dt * 4); u.recoil = Math.max(0, (u.recoil || 0) - dt * 3); u.swing = Math.max(0, (u.swing || 0) - dt * 2.6); u.hurtT = Math.max(0, u.hurtT - dt);
   const br = Math.sin(T * 2.6) * .018, sq = 1 - u.squash * .22 + br; ud.rig.scale.set(2 - sq, sq, 2 - sq); ud.rig.position.y = mv ? Math.abs(w) * .09 : 0; ud.rig.rotation.set(u.air ? clamp(-u.vy * .02, -.3, .3) + u.hurtT : -u.recoil * .18, 0, mv ? w * .07 : 0); ud.head.rotation.set(aim ? -G.pitch * .3 : Math.sin(T * .9) * .06, aim ? 0 : Math.sin(T * .55) * .45, u.hurtT ? Math.sin(G.clock * 40) * .2 : 0);
@@ -197,7 +198,7 @@ const ZEP_SHOW = 7.2; // so lange bleibt die Kamera beim Zeppelin
 function startZep() {
   if (G.zep) World.group.remove(G.zep.m);
   // Lostopf: Jeder Verein kommt einmal dran, bevor neu gemischt wird. So wird nie einer bevorzugt
-  if (!G.zepBag || !G.zepBag.length) { G.zepBag = G.teams.map((_, i) => i); for (let i = G.zepBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [G.zepBag[i], G.zepBag[j]] = [G.zepBag[j], G.zepBag[i]]; } if (G.zepBag[0] === G.zepLast) G.zepBag.push(G.zepBag.shift()); } while (G.zepBag.length > 1 && !alive(G.teams[G.zepBag[0]]).length) G.zepBag.shift(); G.zepLast = G.zepBag.shift(); if (!alive(G.teams[G.zepLast]).length) G.zepLast = G.cur.team.i;
+  if (!G.zepBag || !G.zepBag.length) { G.zepBag = G.teams.map((_, i) => i); for (let i = G.zepBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [G.zepBag[i], G.zepBag[j]] = [G.zepBag[j], G.zepBag[i]]; } if (G.zepBag[0] === G.zepLast) G.zepBag.push(G.zepBag.shift()); } while (G.zepBag.length > 1 && !alive(G.teams[G.zepBag[0]]).length) G.zepBag.shift(); G.zepLast = G.zepBag.shift(); if (!alive(G.teams[G.zepLast]).length) G.zepLast = G.teams.findIndex(T => alive(T).length);
   const T = G.teams[G.zepLast], o = pick(alive(T)), a = Math.random() * 6.283, dx = Math.sin(a), dz = Math.cos(a), m = makeZeppelin(); m.rotation.y = a; m.scale.setScalar(1.35); World.group.add(m);
   G.zep = { m, dx, dz, x: o.x - dx * 58, z: o.z - dz * 58, y: Math.max(26, World.heightAt(o.x, o.z) + 22), tx: o.x, ty: o.y, tz: o.z, s: 0, left: 8, n: 0, next: 38, spots: zepSpots(o), show: true, team: G.zepLast }; UI.toast(`Ein Zeppelin fliegt zu ${TEAMS[T.sp].name}!`, 4500);
 }
@@ -205,6 +206,9 @@ function startZep() {
 function zepSpots(o) {
   const L = [], a0 = Math.random() * 6.283; for (let i = 0; i < 8; i++) for (let k = 0; k < 240; k++) { const a = k < 90 ? a0 + i * 2.4 + (Math.random() - .5) * (.5 + k * .06) : Math.random() * 6.283, d = k < 90 ? (i ? 26 + i * 6 : 14) + Math.random() * (10 + k * .3) : 18 + Math.random() * 72, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, gap = k < 160 ? 26 : 19; if (World.heightAt(x, z) < World.water + 1.2 || World.slopeAt(x, z) > .65 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.3) || !apart(x, z, gap) || L.some(q => Math.hypot(q.x - x, q.z - z) < gap)) continue; L.push({ x, z }); break; }
   return L;
+}
+function stepCrates(dt) {
+  for (const c of G.crates) { const g = c.wx === undefined ? World.groundAt(c.x, c.z, 60) : World.groundAt(c.tx, c.tz, 60); if (c.y > g + .01) { if (c.wx !== undefined) { const n = Math.min(1, Math.hypot(c.tx - c.x, c.tz - c.z) / (Math.hypot(c.wx, c.wz) * dt || 1)); c.x += c.wx * dt * n; c.z += c.wz * dt * n; } c.y = Math.max(g, c.y - dt * 6.5); if (c.y <= g && c.tx !== undefined) { c.x = c.tx; c.z = c.tz; c.wx = undefined; } c.m.rotation.z = Math.sin(G.clock * 2) * .13; if (c.y <= g) { c.m.rotation.z = 0; c.m.userData.chute.visible = false; Snd.bounce(); } } else c.y = g; if (g < World.water && c.y <= World.water + .1) { FX.splash(c.x, c.z); World.group.remove(c.m); G.crates.splice(G.crates.indexOf(c), 1); break; } c.m.position.set(c.x, c.y, c.z); }
 }
 function stepZep(dt) {
   const q = G.zep; if (!q) return; const v = (q.show ? 12.5 : 20) * dt; q.x += q.dx * v; q.z += q.dz * v; q.s += v; q.m.position.set(q.x, q.y + Math.sin(G.clock * .9) * .4, q.z); q.m.rotation.z = Math.sin(G.clock * .7) * .03; for (const p of q.m.userData.props) p.rotation.z += dt * 24;
@@ -276,8 +280,8 @@ function stepAI(dt) {
 }
 
 // ---------- Spielschritt ----------
-function fireDown() { if (G.phase !== 'aim' || G.cur.team.ai) return; const W = WEAPONS[G.weapon]; if (W.kind === 'jet') { if (G.cur.fuel <= 0) { if (!(G.cur.ammo.blaeser > 0)) return; G.cur.ammo.blaeser--; G.cur.fuel = W.fuel; UI.weapon(); } G.jetting = true; } else if (G.cur.air && G.cur.y - World.groundAt(G.cur.x, G.cur.z, G.cur.y) > .5) { UI.toast('Erst landen, dann schießen.'); return; } else if (W.kind === 'scope') { if (!G.scoping) { G.scoping = true; G.pitch = clamp(G.pitch, -.4, .5); if (G.pitch > .35) G.pitch = .02; Snd.bolt(); } else if (G.scope >= 1) { G.breath = true; G.breathT = 0; } } else if (W.vmax) { G.charging = true; G.charge = 0; } else shoot(0); }
-function fireUp() { G.jetting = false; if (G.breath) { if (G.phase === 'aim' && G.scoping) shoot(0); G.breath = false; return; } if (G.phase === 'aim' && G.charging && !G.cur.team.ai) shoot(G.charge); }
+function fireDown() { if (Live.on) { if (Live.touch) Live.touch.ctl.fd = true; return; } if (G.phase !== 'aim' || G.cur.team.ai) return; const W = WEAPONS[G.weapon]; if (W.kind === 'jet') { if (G.cur.fuel <= 0) { if (!(G.cur.ammo.blaeser > 0)) return; G.cur.ammo.blaeser--; G.cur.fuel = W.fuel; UI.weapon(); } G.jetting = true; } else if (G.cur.air && G.cur.y - World.groundAt(G.cur.x, G.cur.z, G.cur.y) > .5) { UI.toast('Erst landen, dann schießen.'); return; } else if (W.kind === 'scope') { if (!G.scoping) { G.scoping = true; G.pitch = clamp(G.pitch, -.4, .5); if (G.pitch > .35) G.pitch = .02; Snd.bolt(); } else if (G.scope >= 1) { G.breath = true; G.breathT = 0; } } else if (W.vmax) { G.charging = true; G.charge = 0; } else shoot(0); }
+function fireUp() { if (Live.on) { if (Live.touch) Live.touch.ctl.fd = false; return; } G.jetting = false; if (G.breath) { if (G.phase === 'aim' && G.scoping) shoot(0); G.breath = false; return; } if (G.phase === 'aim' && G.charging && !G.cur.team.ai) shoot(G.charge); }
 function step(dt) {
   G.clock = (G.clock || 0) + dt; G.t += dt; const u = G.cur;
   if (G.phase === 'intro' && G.t > (G.zep && G.zep.show ? ZEP_SHOW : 1.5)) { if (G.zep) G.zep.show = false; beginAim(); }
@@ -292,7 +296,7 @@ function step(dt) {
   if (G.phase === 'flight' && !G.proj.length && !G.burst && !G.bullet && G.t > (WEAPONS[G.weapon].kind === 'scope' ? 1 : .7)) endAction();
   for (const q of G.units) stepUnit(q, dt); stepProj(dt);
   for (const t of G.traps) t.arm -= dt;
-  for (const c of G.crates) { const g = c.wx === undefined ? World.groundAt(c.x, c.z, 60) : World.groundAt(c.tx, c.tz, 60); if (c.y > g + .01) { if (c.wx !== undefined) { const n = Math.min(1, Math.hypot(c.tx - c.x, c.tz - c.z) / (Math.hypot(c.wx, c.wz) * dt || 1)); c.x += c.wx * dt * n; c.z += c.wz * dt * n; } c.y = Math.max(g, c.y - dt * 6.5); if (c.y <= g && c.tx !== undefined) { c.x = c.tx; c.z = c.tz; c.wx = undefined; } c.m.rotation.z = Math.sin(G.clock * 2) * .13; if (c.y <= g) { c.m.rotation.z = 0; c.m.userData.chute.visible = false; Snd.bounce(); } } else c.y = g; if (g < World.water && c.y <= World.water + .1) { FX.splash(c.x, c.z); World.group.remove(c.m); G.crates.splice(G.crates.indexOf(c), 1); break; } c.m.position.set(c.x, c.y, c.z); }
+  stepCrates(dt);
   G.boomT = (G.boomT || 0) + dt;
   if (G.phase === 'settle') { const busy = G.proj.length || G.units.some(q => q.alive && q.air) || G.boomT < 1 || Talk.busy() && Talk.prio > 5; if (G.quip && !Talk.busy() && G.boomT > .5) { const q = G.quip; G.quip = null; if (q.u.alive) { say(q.u, 'kill', .85); return; } } if (busy && G.t < 9) return; if (!G.burned) { G.burned = true; if (burn()) { G.boomT = 0; return; } } const out = G.units.find(q => q.alive && q.hp <= 0); if (out) { G.cam.mode = 'at'; G.cam.at = new V3(out.x, out.y + 1, out.z); if (!G.outT) G.outT = G.clock; if (G.clock - G.outT > .7) { G.outT = 0; goHome(out); G.boomT = 0; } return; }
     if (G.shooter === u && u.alive && !G.said) { G.said = true; if (G.selfHit) say(u, 'self'); else if (!G.lastHit && G.shotKind) say(u, 'miss', .75); } if (G.t > 1.4) { G.said = false; G.selfHit = false; G.shotKind = null; G.shooter = null; nextTurn(); } }

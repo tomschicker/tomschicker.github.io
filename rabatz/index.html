@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rabatz in der Rabatte</title>
-<meta name="claude:search" content="Rundenbasiertes 3D-Artilleriespiel im Browser, für iPad und Touch gemacht. Kleine Wildschweine in Latzhosen, Dachse, Waschbären, Igel und Maulwürfe streiten in Riesengärten, auf weiten Feldern und einem kargen Trichteracker mit Schrotflinte, Raketenwerfer, Mörser und Scharfschützengewehr samt Zielfernrohr. Ab und zu wirft ein Zeppelin Waffenkisten ab. Handys lassen sich als Controller verbinden. Grafik wahlweise grob retro oder modern. Mit frechen Sprüchen, schwarzhumorigen Szenen und Saison, Computergegnern und Partien mit bis zu vier Spielern. Taktikspiel, Artillery, Kleingarten.">
+<meta name="claude:search" content="3D-Artilleriespiel im Browser, rundenbasiert oder in Echtzeit mit geteiltem Bildschirm, für iPad und Touch gemacht. Kleine Wildschweine in Latzhosen, Dachse, Waschbären, Igel und Maulwürfe streiten in Riesengärten, auf weiten Feldern und einem kargen Trichteracker mit Schrotflinte, Raketenwerfer, Mörser und Scharfschützengewehr samt Zielfernrohr. Ab und zu wirft ein Zeppelin Waffenkisten ab. Handys lassen sich als Controller verbinden. Grafik wahlweise grob retro oder modern. Mit frechen Sprüchen, schwarzhumorigen Szenen und Saison, Computergegnern und Partien mit bis zu vier Spielern. Taktikspiel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@500;700;800&family=Jersey+15&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -35,6 +35,7 @@
   <div id="tray" hidden></div>
 </div>
 <div id="scene" hidden><button id="sc-skip">Überspringen</button><div id="sc-title" hidden><small></small><b></b></div><div id="sc-box" hidden><img id="sc-face" alt=""><div><b id="sc-name"></b><p id="sc-text"></p></div></div></div>
+<button id="lpause" aria-label="Pause" hidden><i></i><i></i></button>
 <div id="banner"></div>
 <div id="toast" role="status"></div>
 
@@ -46,9 +47,10 @@
     <p id="load">Die Beete werden geharkt …</p>
     <nav id="menu" hidden>
       <button class="big" id="m-season">Saison spielen</button>
+      <button id="m-live">Echtzeit im geteilten Bildschirm</button>
+      <button id="m-two">Reihum spielen, 2 bis 4</button>
       <button id="m-quick">Schnelles Spiel</button>
-      <button id="m-two">Zusammen spielen, 2 bis 4</button>
-      <button id="m-pad">Handys als Controller</button>
+      <button id="m-pad">Handys verbinden</button>
       <button id="m-help">So geht’s</button>
       <button id="m-look">Grafik: Retro</button>
       <button id="m-sound">Ton testen</button>
@@ -65,6 +67,7 @@
 <script src="js/talk.js"></script>
 <script src="js/game.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/live.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="js/pad.js"></script>
 <script src="js/ui.js"></script>
