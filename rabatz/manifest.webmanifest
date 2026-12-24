@@ -1,0 +1,17 @@
+{
+  "name": "Rabatz in der Rabatte",
+  "short_name": "Rabatz",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#114026",
+  "theme_color": "#114026",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
