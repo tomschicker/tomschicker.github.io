@@ -149,7 +149,7 @@ function explode(x, y, z, W, by) {
 }
 function push(u, x, y, z) { u.vx += x; u.vy = Math.max(u.vy, 0) + y; u.vz += z; u.air = true; u.y += .06; }
 function hurt(u, n, by) {
-  if (!u.alive || Live.on && (u.safeT > 0 || G.over)) return; if (Live.on) { if (by && by.boostOn && by !== u) n = Math.round(n * 1.5); u.hp = Math.max(0, u.hp - n); u.hurtT = .35; Live.hurtBy(u, n, by); return; } if (by && by.boostOn && by !== u) n = Math.round(n * 1.6); u.hp = Math.max(0, u.hp - n); u.hurtT = .5; u.pend = (u.pend || 0) + n; clearTimeout(u.pt); u.pt = setTimeout(() => { UI.float(u, '-' + u.pend, '#ff5a4a'); u.pend = 0; }, 90);
+  if (!u.alive || Live.on && (u.safeT > 0 || G.over)) return; if (Live.on) { if (by && by.boostOn && by !== u) n *= 1.5; n = Math.max(1, Math.round(n * Live.DMG)); u.hp = Math.max(0, u.hp - n); u.hurtT = .35; Live.hurtBy(u, n, by); return; } if (by && by.boostOn && by !== u) n = Math.round(n * 1.6); u.hp = Math.max(0, u.hp - n); u.hurtT = .5; u.pend = (u.pend || 0) + n; clearTimeout(u.pt); u.pt = setTimeout(() => { UI.float(u, '-' + u.pend, '#ff5a4a'); u.pend = 0; }, 90);
   if (by && by !== u && by.team !== u.team) { G.lastHit = true; if (!u.hitBy) by.team.dealt = (by.team.dealt || 0) + n; } if (by === u) G.selfHit = true; if (u.hp > 0 && by !== u) setTimeout(() => u.alive && say(u, 'hurt', .6), 500); if (u.hp <= 0 && by && by !== u) { by.kills++; u.killer = by; } if (by && by !== u && by.team === u.team && !G.said2) { G.said2 = true; setTimeout(() => by.alive && say(by, 'friend'), 700); }
 }
 function goHome(u, wet) {
