@@ -13,7 +13,7 @@ function newUnit(team, d) {
   u.ammo = Object.assign({}, BASE, C.kit[lv]); World.group.add(m); G.units.push(u); team.units.push(u); return u;
 }
 function startBattle(cfg) {
-  World.build(cfg.map); Object.assign(G, { fires: [], zep: null, burned: false, units: [], teams: [], proj: [], traps: [], crates: [], cur: null, round: 0, zepWait: 0, zepBag: null, zepLast: -1, over: false, turnNo: 0, cfg, stats: { shots: 0, hits: 0 }, seaMsg: false });
+  World.build(cfg.map); Object.assign(G, { fires: [], zep: null, burned: false, units: [], teams: [], proj: [], traps: [], crates: [], cur: null, round: 0, goldDone: false, goldAt: cfg.teams.length * 2 + 1 + Math.floor(Math.random() * cfg.teams.length * 3), zepWait: 0, zepBag: null, zepLast: -1, over: false, turnNo: 0, cfg, stats: { shots: 0, hits: 0 }, seaMsg: false });
   cfg.teams.forEach((t, i) => { const team = { ...t, i, units: [], idx: -1 }; G.teams.push(team); t.squad.forEach(d => newUnit(team, d)); });
   const r = rng(cfg.map.seed * 7 + (cfg.salt || 0)), a0 = r() * 6.28;
   G.teams.forEach((T, i) => T.units.forEach(u => {
@@ -33,7 +33,7 @@ function nextTurn(first) {
   if (checkEnd()) return;
   let ti = first !== undefined ? first : 0, wrap = first !== undefined; if (first === undefined && G.cur) { ti = G.cur.team.i; do { ti = (ti + 1) % G.teams.length; if (!ti) wrap = true; } while (!alive(G.teams[ti]).length); } const T = G.teams[ti]; // ausgeschiedene Vereine überspringen
   do { T.idx = (T.idx + 1) % T.units.length; } while (!T.units[T.idx].alive);
-  const u = G.cur = T.units[T.idx]; G.turnNo++; if (wrap) G.round++; u.picked = 0;
+  const u = G.cur = T.units[T.idx]; G.turnNo++; G.goldT = 2; if (wrap) G.round++; u.picked = 0;
   G.units.forEach(q => { q.boostOn = false; }); G.burned = false; G.quip = null; G.said2 = false; G.hurry = false; for (const f of G.fires) f.turns--; G.fires = G.fires.filter(f => f.turns > 0); G.zepWait = (G.zepWait || 0) - 1; if (G.turnNo > 1 && G.zepWait <= 0 && Math.random() < .45) { G.zepWait = 3; startZep(); } // im Schnitt etwa jeder vierte Zug
   if (G.round >= 14) { World.waterGoal += .22; if (!G.seaMsg) { G.seaMsg = true; UI.toast('Der Nachbar hat den Hahn aufgelassen: Das Wasser steigt!'); } }
   G.scoping = false; G.scope = 0; G.breath = false; G.burst = G.bullet = null; G.aimT = G.zoomT = 0; G.charge = 0; G.charging = false; G.pitch = .5; setWeapon(DEFAULT); G.time = TURN; G.ai = null; G.lastHit = false; In.fire = false; In.mx = In.my = 0;
@@ -62,10 +62,10 @@ function shoot(power) {
   if (W.kind === 'tele' || W.kind === 'wall') { extra(u, id, W, power); return; } useAmmo(id); G.stats.shots++; G.lastHit = false; G.shooter = u; u.boostOn = !!u.boost; u.boost = false;
   const d = dirOf(u.yaw, G.pitch), o = muzzle(u, d); G.phase = 'flight'; G.t = 0; G.charging = false; UI.controls(false); u.recoil = 1; if (W.kind !== 'scope') G.scoping = false;
   if (W.kind === 'arc' || W.kind === 'bounce') { launch(id, o, d.multiplyScalar(lerp(W.vmin, W.vmax, power)), u); if (W.snd) Snd.gun(W.snd); else Snd.thump(); FX.puff(o.x, o.y, o.z, '#f4efe2', 8, .3); sayFire(u); }
-  else if (W.kind === 'air') { const t = airTarget(u, power), f = dirOf(u.yaw, 0); sayFire(u); Snd.blow(.6); const L = W.n || 5; if (W.sub) startPlane(t, f); for (let i = 0; i < L; i++) launch(W.sub || 'toepfchen', new V3(t.x + f.x * ((i - (L - 1) / 2) * 3.4 - 3), Math.max(0, World.heightAt(t.x, t.z)) + 26 + i * 6, t.z + f.z * ((i - (L - 1) / 2) * 3.4 - 3)), new V3(f.x * 1.8, -4, f.z * 1.8), u); }
+  else if (W.kind === 'air') { const t = airTarget(u, power), f = dirOf(u.yaw, 0); sayFire(u); Snd.blow(.6); const L = W.n || 5; if (W.sub && !W.noPlane) startPlane(t, f); const sc = () => (Math.random() - .5) * (W.scatter || 0); for (let i = 0; i < L; i++) launch(W.sub || 'toepfchen', new V3(t.x + sc() + f.x * ((i - (L - 1) / 2) * (W.scatter ? .8 : 3.4) - 3), Math.max(0, World.heightAt(t.x, t.z)) + 26 + i * 6, t.z + sc() + f.z * ((i - (L - 1) / 2) * (W.scatter ? .8 : 3.4) - 3)), new V3(f.x * 1.8, -4, f.z * 1.8), u); }
   else if (W.kind === 'pellet') { if (W.wet) Snd.splash(); else if (W.snd) { Snd.gun(W.snd); flash(o, d); } else { Snd.pop(); setTimeout(() => Snd.pop(), 50); } for (let i = 0; i < W.n; i++) pellet(u, o, dirOf(u.yaw + (Math.random() - .5) * (W.spread || .11), G.pitch + (Math.random() - .5) * (W.spread || .11) * .75), W); G.cam.mode = 'unit'; }
   else if (W.kind === 'burst') { G.burst = { n: W.n, t: 0, W, u }; G.cam.mode = 'unit'; if (!W.flame) sayFire(u); }
-  else if (W.kind === 'scope') { const s = scopeRay(u); Snd.gun('sniper'); flash(s.o, s.d); G.kick = 1; sayFire(u); G.bullet = { u, W, o: s.o, d: s.d, len: rayLen(u, s.o, s.d, W.range), s: 0, t: -.16, m: makeBullet() }; }
+  else if (W.kind === 'scope') { const s = scopeRay(u); Snd.gun(W.snd); flash(s.o, s.d); G.kick = 1; sayFire(u); G.bullet = { u, W, o: s.o, d: s.d, len: rayLen(u, s.o, s.d, W.range), s: 0, t: -.16, m: makeBullet() }; }
   else if (W.kind === 'melee') { u.swing = 1; Snd.jump(); const f = dirOf(u.yaw, 0); let n = 0; for (const e of G.units) if (e !== u && e.alive) { const dx = e.x - u.x, dz = e.z - u.z, q = Math.hypot(dx, dz); if (q < 3 && Math.abs(e.y - u.y) < 2.2 && (dx * f.x + dz * f.z) / (q || 1) > .4) { hurt(e, W.dmg, u); push(e, f.x * W.knock, 7.5, f.z * W.knock); n++; } } for (const p of World.props.slice()) if (Math.hypot(p.x - u.x - f.x, p.z - u.z - f.z) < p.r + 1.4) hitProp(p, 30, u); if (n) Snd.clang(); }
   else if (W.kind === 'trap') { const x = u.x + Math.sin(u.yaw) * 1.7, z = u.z + Math.cos(u.yaw) * 1.7, m = projectileModel(id); m.position.set(x, World.heightAt(x, z) + .12, z); m.rotation.set(0, u.yaw + Math.PI, 0); World.group.add(m); G.traps.push({ id, x, z, m, arm: 1.6, owner: u, safe: u }); Snd.bounce(); }
   else if (W.kind === 'mower') { const x = u.x + Math.sin(u.yaw) * 1.5, z = u.z + Math.cos(u.yaw) * 1.5; const p = launch(id, new V3(x, World.heightAt(x, z) + .3, z), new V3(), u); p.yaw = u.yaw; sayFire(u); }
@@ -115,6 +115,7 @@ function stepBurst(dt) {
   const B = G.burst; if (!B) return; if (!B.u.alive || G.phase !== 'flight') { G.burst = null; return; } B.t -= dt; const W = B.W, u = B.u;
   while (B.t <= 0 && B.n > 0) {
     B.t += W.gap; B.n--; const k = 1 - B.n / W.n, d = dirOf(u.yaw + (Math.random() - .5) * (W.spread || 0) * (1 + k), G.pitch + (Math.random() - .5) * (W.spread || 0) * (1 + k)), o = muzzle(u, d); u.recoil = .6;
+    if (W.rocket) { Snd.gun(W.snd); flash(o, d); launch('raketchen', o, d.multiplyScalar(40), u); continue; }
     if (!W.flame) { Snd.gun(W.snd); flash(o, d); pellet(u, o, d, W); G.shake = Math.max(G.shake, .12); continue; }
     if (B.n % 3 === 0) Snd.noise(.22, 900, .35, .7, 'bandpass', 0, 500); for (let i = 0; i < 4; i++) { const v = 13 + Math.random() * 6; FX.add(o.x, o.y, o.z, d.x * v + (Math.random() - .5) * 3, d.y * v + Math.random() * 1.5, d.z * v + (Math.random() - .5) * 3, .3 + Math.random() * .4, .4 + Math.random() * .25, pick(['#ffd23a', '#ff8a1c', '#e5392a', '#ff8a1c']), 3, 1); }
     for (const e of G.units) if (e !== u && e.alive) { const x = e.x - o.x, y = e.y + .9 - o.y, z = e.z - o.z, D = Math.hypot(x, y, z); if (D < W.range && (x * d.x + y * d.y + z * d.z) / (D || 1) > .93) hurt(e, W.dmg, u); }
@@ -144,7 +145,7 @@ function explode(x, y, z, W, by) {
   World.crater(x, y, z, W.r * .62 * (W.dig || 1)); if (W.fire) G.fires.push({ x, z, r: 4.2, turns: W.fire + 1 }); FX.boom(x, y + .3, z, W.r, World.map.earth); Snd.boom(W.r); G.shake = Math.max(G.shake, W.r * .13); G.boomT = 0; G.cam.at = new V3(x, y, z);
   for (const u of G.units) if (u.alive) { const dx = u.x - x, dy = u.y + .9 - y, dz = u.z - z, d = Math.hypot(dx, dy, dz); if (d > W.r + .8) continue; const k = clamp(1.15 - d / (W.r + .8), 0, 1), h = Math.hypot(dx, dz) || 1; hurt(u, Math.max(1, Math.round(W.dmg * k)), by); push(u, dx / h * W.knock * k, W.knock * .62 * k + 2, dz / h * W.knock * k); }
   for (const p of World.props.slice()) if (Math.hypot(p.x - x, p.z - z) < W.r * .75 + p.r && y < p.top + W.r * .5 && y > p.y - W.r) hitProp(p, W.dmg, by);
-  for (const c of G.crates.slice()) if (Math.hypot(c.x - x, c.y - y, c.z - z) < W.r * .7) { G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); FX.bits(c.x, c.y + .5, c.z, '#c79a62', 12, 6); if (c.type === 'paket') setTimeout(() => explode(c.x, c.y + .4, c.z, { r: 3.4, dmg: 24, knock: 12 }, by), 160); }
+  for (const c of G.crates.slice()) if (c.type !== 'gold' && Math.hypot(c.x - x, c.y - y, c.z - z) < W.r * .7) { G.crates.splice(G.crates.indexOf(c), 1); World.group.remove(c.m); FX.bits(c.x, c.y + .5, c.z, '#c79a62', 12, 6); if (c.type === 'paket') setTimeout(() => explode(c.x, c.y + .4, c.z, { r: 3.4, dmg: 24, knock: 12 }, by), 160); }
   for (const t of G.traps.slice()) if (Math.hypot(t.x - x, t.z - z) < W.r * .7) { World.group.remove(t.m); G.traps.splice(G.traps.indexOf(t), 1); }
 }
 function push(u, x, y, z) { u.vx += x; u.vy = Math.max(u.vy, 0) + y; u.vz += z; u.air = true; u.y += .06; }
@@ -192,7 +193,7 @@ function stepUnit(u, dt) {
 function spawnCrate(x, z, y, type) {
   if (World.heightAt(x, z) < World.water + 1 || World.slopeAt(x, z) > .7 || World.props.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1)) return false;
   const bag = Object.keys(CRATES).flatMap(t => Array(CRATES[t].p).fill(t)); type = type || pick(bag); const m = makeCrate(type); World.group.add(m); G.crates.push({ x, z, y, type, m });
-  if (G.crates.length > 22) { const o = G.crates.shift(); World.group.remove(o.m); FX.puff(o.x, o.y + .5, o.z, '#ffffff', 8, .3); } return true;
+  if (G.crates.length > 22) { const o = G.crates.splice(G.crates.findIndex(c => c.type !== 'gold'), 1)[0]; World.group.remove(o.m); FX.puff(o.x, o.y + .5, o.z, '#ffffff', 8, .3); } return true;
 }
 const ZEP_SHOW = 7.2; // so lange bleibt die Kamera beim Zeppelin
 function startZep() {
@@ -220,11 +221,23 @@ function stepZep(dt) {
 }
 function stepFires(dt) { for (const f of G.fires) { if (Math.random() > dt * 34) continue; const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d, y = World.heightAt(x, z); if (y > World.water) FX.add(x, y + .15, z, 0, 2 + Math.random() * 2, 0, .22 + Math.random() * .3, .5 + Math.random() * .4, pick(['#ff8a1c', '#ffc629', '#e5392a', '#5a5048']), -1, 1); } }
 function burn() { let n = 0; for (const u of G.units) if (u.alive && u.hp > 0 && G.fires.some(f => Math.hypot(f.x - u.x, f.z - u.z) < f.r && u.y - World.heightAt(f.x, f.z) < 3)) { hurt(u, 12, null); n++; } if (n) Snd.noise(.5, 1800, .3, .8, 'bandpass'); return n; }
+const rarTag = w => `${WEAPONS[w].name.replace(/\u00AD/g, '')} (${RARITY[rarOf(w)].name})`;
+function give(u, w, n = amountOf(w)) { u.ammo[w] = (u.ammo[w] || 0) + n; const c = RARITY[rarOf(w)]; for (let i = 0; i < 10 + rarOf(w) * 7; i++) FX.add(u.x, u.y + 1.2, u.z, (Math.random() - .5) * 5, 3 + Math.random() * 4, (Math.random() - .5) * 5, .12 + rarOf(w) * .03, .9, c.col, 9); if (rarOf(w) > 3) Snd.win(); else if (rarOf(w) > 2) Snd.tada(); else Snd.heal(); UI.weapon(); return (n > 1 ? n + ' × ' : '') + rarTag(w); }
 function openCrate(u, c) {
-  const loot = n => { const L = []; for (let i = 0; i < n; i++) { const w = pick(LOOTG); u.ammo[w] = (u.ammo[w] || 0) + 1; L.push(WEAPONS[w].name); } UI.toast(`${u.name} findet: ${L.join(' und ')}`); Snd.heal(); UI.weapon(); };
-  if (c.type === 'vesper') heal(u, 35); else if (c.type === 'geraet') { const w = pick(LOOT), n = w === 'schrot' ? 4 : 2; u.ammo[w] = (u.ammo[w] || 0) + n; UI.toast(`${u.name} findet in der Waffenkiste: ${n} × ${WEAPONS[w].name}`); Snd.heal(); UI.weapon(); } else if (c.type === 'gold') { u.ammo.bombe = (u.ammo.bombe || 0) + 1; u.ammo.rakete = (u.ammo.rakete || 0) + 2; Snd.heal(); UI.weapon(); UI.toast(`${u.name} öffnet die Goldkiste: Schwere Bombe und 2 Raketen!`); }
+  if (c.type === 'vesper') heal(u, 35);
+  else if (c.type === 'geraet') { const w = rollWeapon(); UI.toast(`${u.name} findet ${give(u, w)}`, 3400, RARITY[rarOf(w)].col); }
+  else if (c.type === 'gold') { const w = pick(TIERS[4]); UI.toast(`${u.name} öffnet die Goldkiste: ${give(u, w)}!`, 4500, RARITY[4].col); }
   else if (c.type === 'duenger') { u.boost = true; UI.toast(`Dünger! Der nächste Angriff von ${u.name} macht mehr Schaden.`); Snd.heal(); FX.puff(u.x, u.y + 1, u.z, '#8fd14a', 16, .25); }
-  else if (Math.random() < .35) { UI.toast('Das Paket war eine Knallerbse!'); explode(c.x, c.y + .3, c.z, { r: 3.4, dmg: 24, knock: 12 }, null); if (u === G.cur && G.phase === 'aim') endAction(); } else loot(2);
+  else { // Überraschungskiste: vier von zehn knallen, eine von acht ist legendär, sonst zwei Gartengeräte
+    const z = Math.random(); if (z < .4) { UI.toast('Die Überraschung war eine Bombe!', 3000, '#c8352a'); explode(c.x, c.y + .3, c.z, { r: 3.8, dmg: 36, knock: 14 }, null); if (u === G.cur && G.phase === 'aim') endAction(); }
+    else if (z < .525) { const w = pick(LEGEND); UI.toast(`Volltreffer! ${u.name} findet ${give(u, w, 1)}!`, 4500, RARITY[4].col); }
+    else { const a = pick(LOOTG), b = pick(LOOTG); give(u, a, 1); UI.toast(`${u.name} findet ${WEAPONS[a].name} und ${give(u, b, 1)}`, 3400, RARITY[Math.max(rarOf(a), rarOf(b))].col); }
+  }
+}
+// Die eine Goldkiste der Partie: landet möglichst gleich weit von allen entfernt
+function dropGold() {
+  let b = null; for (let k = 0; k < 260; k++) { const A = Live.on ? Live.arena : { x: 0, z: 0, R: 34 * K }, a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * A.R * .9, x = A.x + Math.sin(a) * d, z = A.z + Math.cos(a) * d; if (World.heightAt(x, z) < World.water + 1.6 || World.slopeAt(x, z) > .6 || World.near(x, z).some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.5)) continue; const L = G.teams.map(T => Math.min(...alive(T).map(u => Math.hypot(u.x - x, u.z - z)), 999)).filter(v => v < 999), lo = Math.min(...L), hi = Math.max(...L), q = -(hi - lo) - (lo < 14 ? 40 : 0) - lo * .12; if (!b || q > b.q) b = { x, z, q }; }
+  if (!b || !spawnCrate(b.x, b.z, World.heightAt(b.x, b.z) + 34, 'gold')) return false; G.goldDone = true; Snd.tada(); const t = 'Die Goldkiste kommt! Es gibt sie nur ein einziges Mal.'; if (Live.on) for (const u of G.units) Live.say(u, t, true); else UI.toast(t, 5000, RARITY[4].col); return true;
 }
 function slide(u, dt) { const e = .6, gx = World.heightAt(u.x - e, u.z) - World.heightAt(u.x + e, u.z), gz = World.heightAt(u.x, u.z - e) - World.heightAt(u.x, u.z + e), l = Math.hypot(gx, gz) || 1; u.vx = clamp(u.vx + gx / l * 14 * dt, -9, 9); u.vz = clamp(u.vz + gz / l * 14 * dt, -9, 9); }
 function bump(u, air) {
@@ -248,20 +261,20 @@ function boomProj(p) { rmProj(p); explode(p.x, p.y, p.z, p.W, p.owner); if (p.W.
 // ---------- Computergegner ----------
 function planShot(u) {
   let best = null; const err = u.team.err;
-  const opts = ['rakete', 'moersergr', 'granate', 'granatwerfer', 'riese', 'ruebe', 'chili', 'moerser', 'bienen', 'gurke', 'schnecke', 'melone', 'zwerg', 'kartoffel'].filter(w => u.ammo[w] > 0), P = [.2, .42, .65, .85, 1.08], C = { x: u.x, z: u.z };
+  const opts = ['panzerfaust', 'streu', 'molotow', 'haft', 'rakete', 'moersergr', 'granate', 'granatwerfer', 'riese', 'ruebe', 'chili', 'moerser', 'bienen', 'gurke', 'schnecke', 'melone', 'zwerg', 'kartoffel'].filter(w => u.ammo[w] > 0), P = [.2, .42, .65, .85, 1.08], C = { x: u.x, z: u.z };
   const rate = (x, y, z, W) => { let s = 0; for (const o of G.units) if (o.alive) { const d = Math.hypot(o.x - x, o.y + .9 - y, o.z - z); if (d > W.r + .8) continue; const dm = Math.min(o.hp, W.dmg * clamp(1.15 - d / (W.r + .8), 0, 1)); s += o === u ? -dm * 1.8 : o.team === u.team ? -dm * 1.3 : dm + (dm >= o.hp ? 25 : 0); } return s; };
   const foes = G.units.filter(e => e.alive && e.team !== u.team).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)).slice(0, 5);
   for (const e of foes) {
     const yaw = Math.atan2(e.x - C.x, e.z - C.z), D = Math.hypot(e.x - C.x, e.z - C.z);
     for (const w of opts) for (const p of P) { const W = WEAPONS[w], d = dirOf(yaw, p), o = muzzle(u, d), R = D - .95 * Math.cos(p), h = e.y + .6 - o.y, q = 2 * Math.cos(p) ** 2 * (R * Math.tan(p) - h); if (q <= 0) continue; const v = Math.sqrt(GRAV * (W.g || 1) * R * R / q);
       for (const k of W.kind === 'bounce' && !W.sticky ? [.7, .82, .94] : [1]) { const pw = (v * k - W.vmin) / (W.vmax - W.vmin); if (pw < 0 || pw > 1) continue; const s = { W, x: o.x, y: o.y, z: o.z, vx: d.x * v * k, vy: d.y * v * k, vz: d.z * v * k, t: 0, owner: u }; let r = null, n = 0; while (!(r = advance(s, .035)) && n++ < 220); if (r !== 'hit') continue; const sc = rate(s.x, s.y, s.z, W.split ? { r: 5.5, dmg: 52 } : W) - (u.ammo[w] === Infinity ? 0 : 5) + Math.random() * 4; if (!best || sc > best.sc) best = { sc, w, yaw, p, pw }; } }
-    if (u.ammo.tauben > 0 && D > 14 && D < AIR[1] - 3 && !u.team.units.some(f => f.alive && Math.hypot(f.x - e.x, f.z - e.z) < 9)) { const sc = 30 + Math.random() * 14; if (!best || sc > best.sc) best = { sc, w: 'tauben', yaw, p: .4, pw: (D - AIR[0]) / (AIR[1] - AIR[0]) }; }
+    const sky = ['artillerie', 'luft', 'tauben'].find(w => u.ammo[w] > 0); if (sky && D > 18 && D < AIR[1] - 3 && !u.team.units.some(f => f.alive && Math.hypot(f.x - e.x, f.z - e.z) < 9)) { const sc = 30 + Math.random() * 14; if (!best || sc > best.sc) best = { sc: sc + rarOf(sky) * 5, w: sky, yaw, p: .4, pw: (D - AIR[0]) / (AIR[1] - AIR[0]) }; }
     if (u.ammo.gans > 0 && D > 7 && D < 45) { const sc = 24 + Math.random() * 16; if (!best || sc > best.sc) best = { sc, w: 'gans', yaw, p: .1, pw: 0 }; }
-    if (D < 2.8 && Math.abs(e.y - u.y) < 2) { const sc = 36 + Math.random() * 8 + (e.hp <= 30 ? 25 : 0); if (!best || sc > best.sc) best = { sc, w: 'schaufel', yaw, p: .1, pw: 0 }; }
+    if (D < 2.8 && Math.abs(e.y - u.y) < 2) { const kn = u.ammo.messer > 0, sc = (kn ? 48 : 36) + Math.random() * 8 + (e.hp <= (kn ? 46 : 30) ? 25 : 0); if (!best || sc > best.sc) best = { sc, w: kn ? 'messer' : 'schaufel', yaw, p: .1, pw: 0 }; }
     else if (D < 115) {
       const p = Math.atan2(e.y + .95 - (u.y + 1.5), D), d = dirOf(yaw, p), o = { x: u.x + d.x, y: u.y + 1.5, z: u.z + d.z }; let ok = true;
       for (let i = 1; i < D - 1.8; i += .5) { const x = o.x + d.x * i, y = o.y + d.y * i, z = o.z + d.z * i; if (y < World.heightAt(x, z) + .1 || World.near(x, z).some(q => y < q.top && Math.hypot(q.x - x, q.z - z) < q.r + .15) || G.units.some(a => a !== u && a !== e && a.alive && Math.abs(a.y + .9 - y) < 1.1 && Math.hypot(a.x - x, a.z - z) < 1)) { ok = false; break; } }
-      if (ok) for (const [w, far, val] of [['flammen', 8, 62], ['schrot', 13, 54 * (1 - D / 30)], ['mg', 34, 44 * (1 - D / 90)], ['sniper', 115, 40], ['pistole', 34, 20 * (1 - D / 90)], ['erbse', 15, 36 * (1 - D / 26)]]) if (u.ammo[w] > 0 && D < far) { const sc = Math.min(val, e.hp) + (e.hp <= val ? 24 : 0) + Math.random() * 6; if (!best || sc > best.sc) best = { sc, w, yaw, p, pw: 0 }; }
+      if (ok) for (const [w, far, val] of [['flammen', 8, 62], ['gatling', 55, 95 * (1 - D / 110)], ['salve', 60, 80], ['panzerb', 115, 78], ['schrot', 13, 54 * (1 - D / 30)], ['sturm', 70, 48 * (1 - D / 160)], ['mg', 34, 44 * (1 - D / 90)], ['mp', 26, 42 * (1 - D / 60)], ['sniper', 115, 40], ['revolver', 40, 34 * (1 - D / 110)], ['karabiner', 80, 30 * (1 - D / 200)], ['pistole', 34, 20 * (1 - D / 90)], ['erbse', 15, 36 * (1 - D / 26)]]) if (u.ammo[w] > 0 && D < far) { const sc = Math.min(val, e.hp) + (e.hp <= val ? 24 : 0) + Math.random() * 6; if (!best || sc > best.sc) best = { sc, w, yaw, p, pw: 0 }; }
     }
   }
   const aid = u.ammo.verband > 0 ? 'verband' : 'tee'; if (u.ammo[aid] > 0) { const f = u.team.units.filter(o => o.alive && Math.hypot(o.x - u.x, o.z - u.z) < 5).sort((a, b) => a.hp - a.max - b.hp + b.max)[0]; if (f && f.max - f.hp > 38 && (!best || best.sc < 45)) best = { sc: 45, w: aid, yaw: u.yaw, p: .1, pw: 0 }; }
@@ -287,6 +300,7 @@ function step(dt) {
   if (G.phase === 'intro' && G.t > (G.zep && G.zep.show ? ZEP_SHOW : 1.5)) { if (G.zep) G.zep.show = false; beginAim(); }
   Scene.step(dt); stepZep(dt); stepFires(dt); stepBurst(dt); stepPlane(dt); stepBullet(dt); stepScope(dt);
   if (G.phase === 'aim') {
+    if (!G.goldDone && G.turnNo >= G.goldAt && (G.goldT -= dt) <= 0 && !dropGold()) G.goldT = 1;
     if (u.team.ai) stepAI(dt); else { u.yaw -= In.dyaw; G.pitch = clamp(G.pitch + In.dpitch, -.5, 1.35); G.camYaw = u.yaw; }
     if (G.phase === 'aim') { const o = Math.ceil(G.time); if (!G.charging) G.time -= dt; if (!u.team.ai && Math.ceil(G.time) < o && G.time < 6) Snd.tick(); if (!u.team.ai && !G.hurry && G.time < 14) { G.hurry = true; say(u, 'hurry', .5); } if (G.charging && !u.team.ai) { G.charge += dt / 1.7; if (G.charge >= 1) { G.charge = 1; shoot(1); } } if (G.time <= 0) { UI.toast('Zeit um!'); endAction(); } if (!u.alive) endAction(); }
     if (u.fuel <= 0) G.jetting = false;

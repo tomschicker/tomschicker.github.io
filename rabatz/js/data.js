@@ -41,7 +41,7 @@ const WEAPONS = {
   gans:      { name: 'Wachgans', info: 'Rennt schnatternd zum nächsten Gegner', kind: 'mower', seek: true, r: 4.6, dmg: 46, knock: 13, speed: 9, life: 8 },
   rohrpost:  { name: 'Rohrpost', info: 'Halten für die Entfernung, dann landest du dort. Kostet den Zug nicht', kind: 'tele', vmin: 0, vmax: 1 },
   wall:      { name: 'Sandsäcke', info: 'Baut Deckung vor dir auf. Kostet den Zug nicht', kind: 'wall' },
-  riese:     { name: 'Riesenkürbis', info: 'Nur aus Goldkisten. Halte sehr viel Abstand', kind: 'arc', vmin: 8, vmax: 34, r: 9.5, dmg: 80, knock: 22 },
+  riese:     { name: 'Riesenkürbis', info: 'Legendär groß. Halte sehr viel Abstand', kind: 'arc', vmin: 8, vmax: 34, r: 9.5, dmg: 80, knock: 22 },
   schirmchen:{ name: 'Schirmchen', kind: 'arc', g: .3, r: 2.7, dmg: 14, knock: 6, hidden: true },
   granatwerfer: { name: 'Granatwerfer', info: 'Fliegt im Bogen, platzt beim Aufprall', kind: 'arc', nose: true, vmin: 9, vmax: 48, r: 4.2, dmg: 38, knock: 11 },
   pistole:   { name: 'Pistole', info: 'Ein genauer Schuss auf mittlere Entfernung', kind: 'pellet', snd: 'pistole', range: 45, dmg: 24, n: 1, spread: .012, knock: 2, head: true },
@@ -54,24 +54,52 @@ const WEAPONS = {
   moersergr: { name: 'Mörser', info: 'Sehr weit und mit großem Krater', kind: 'arc', nose: true, vmin: 12, vmax: 59, r: 6.6, dmg: 58, knock: 16 },
   flammen:   { name: 'Flammenwerfer', info: 'Kurze Reichweite, der Boden brennt drei Züge weiter', kind: 'burst', flame: true, range: 10, dmg: 4, n: 22, gap: .06, knock: 0 },
   luft:      { name: 'Luftangriff', info: 'Halten für die Entfernung, ein Flugzeug wirft fünf Bomben', kind: 'air', sub: 'fliegerbombe', n: 5, vmin: 0, vmax: 1, r: 4, dmg: 30, knock: 10 },
-  bombe:     { name: 'Schwere Bombe', info: 'Nur aus Goldkisten. Ein Flugzeug, eine riesige Bombe', kind: 'air', sub: 'grossbombe', n: 1, vmin: 0, vmax: 1, r: 10, dmg: 85, knock: 22 },
+  bombe:     { name: 'Schwere Bombe', info: 'Ein Flugzeug, eine riesige Bombe', kind: 'air', sub: 'grossbombe', n: 1, vmin: 0, vmax: 1, r: 10, dmg: 85, knock: 22 },
   mine:      { name: 'Landmine', info: 'Hinlegen, explodiert unter dem Nächsten, der drauftritt', kind: 'trap', r: 4.4, dmg: 48, knock: 17 },
   verband:   { name: 'Verbandskasten', info: 'Heilt dich oder ein Tier neben dir', kind: 'heal', heal: 45 },
+  karabiner: { name: 'Karabiner', info: 'Einzelschuss, genau und auch weit weg noch stark', kind: 'pellet', snd: 'karabiner', range: 95, dmg: 34, n: 1, spread: .008, knock: 3, head: true },
+  messer:    { name: 'Kampfmesser', info: 'Nur direkt daneben, dafür sehr viel Schaden', kind: 'melee', dmg: 46, knock: 5 },
+  revolver:  { name: 'Revolver', info: 'Schwere Kugel auf mittlere Entfernung', kind: 'pellet', snd: 'revolver', range: 48, dmg: 42, n: 1, spread: .02, knock: 6, head: true },
+  mp:        { name: 'Maschinen\u00ADpistole', info: 'Schneller Feuerstoß, gut aus der Nähe', kind: 'burst', snd: 'mp', range: 36, dmg: 5, n: 13, gap: .06, spread: .08, knock: .8 },
+  molotow:   { name: 'Brandflasche', info: 'Zerplatzt und setzt den Boden in Brand', kind: 'arc', vmin: 8, vmax: 30, r: 3, dmg: 14, knock: 4, fire: 3 },
+  sturm:     { name: 'Sturmgewehr', info: 'Kurzer, genauer Feuerstoß auf weite Entfernung', kind: 'burst', snd: 'sturm', range: 80, dmg: 8, n: 9, gap: .1, spread: .022, knock: 1.4 },
+  haft:      { name: 'Haftladung', info: 'Bleibt kleben und explodiert nach kurzer Zeit', kind: 'bounce', sticky: true, vmin: 7, vmax: 28, r: 4.8, dmg: 56, knock: 13, fuse: 3.4 },
+  panzerfaust: { name: 'Panzerfaust', info: 'Ein Schuss, enormer Schaden auf kurze bis mittlere Entfernung', kind: 'arc', nose: true, snd: 'rakete', g: .5, vmin: 16, vmax: 40, r: 5.8, dmg: 74, knock: 19 },
+  streu:     { name: 'Streubombe', info: 'Zerlegt sich in sieben kleine Bomben', kind: 'arc', nose: true, vmin: 10, vmax: 44, r: 3.2, dmg: 20, knock: 7, split: 7, sub: 'streuteil' },
+  artillerie:{ name: 'Artillerieschlag', info: 'Halten für die Entfernung, dann schlagen neun Granaten ein', kind: 'air', sub: 'artgranate', n: 9, noPlane: true, scatter: 15, vmin: 0, vmax: 1, r: 4.2, dmg: 30, knock: 11 },
+  gatling:   { name: 'Drehrohr\u00ADkanone', info: 'Vier Sekunden Dauerfeuer, macht aus Deckung Kleinholz', kind: 'burst', snd: 'gatling', range: 75, dmg: 5, n: 60, gap: .06, spread: .045, knock: .9 },
+  salve:     { name: 'Raketensalve', info: 'Acht Raketen hintereinander', kind: 'burst', rocket: true, snd: 'rakete', range: 80, dmg: 26, n: 8, gap: .2, spread: .1, knock: 9 },
+  panzerb:   { name: 'Panzerbüchse', info: 'Riesiges Zielfernrohrgewehr, ein Treffer reicht fast immer', kind: 'scope', snd: 'panzerb', range: 240, dmg: 105, knock: 16, head: true },
+  streuteil: { name: 'Streubombe', kind: 'arc', r: 2.8, dmg: 18, knock: 7, hidden: true },
+  artgranate:{ name: 'Artillerie', kind: 'arc', nose: true, r: 4.2, dmg: 30, knock: 11, hidden: true },
+  raketchen: { name: 'Rakete', kind: 'arc', nose: true, g: .15, r: 3.6, dmg: 26, knock: 9, hidden: true },
   fliegerbombe: { name: 'Bombe', kind: 'arc', nose: true, r: 4, dmg: 30, knock: 10, hidden: true },
   grossbombe:{ name: 'Schwere Bombe', kind: 'arc', nose: true, r: 10, dmg: 85, knock: 22, hidden: true },
   toepfchen: { name: 'Blumentopf', kind: 'arc', r: 3.6, dmg: 26, knock: 9, hidden: true },
   kern:      { name: 'Kern', kind: 'arc', r: 2, dmg: 11, knock: 5, hidden: true },
   brummer:   { name: 'Brummer', kind: 'arc', r: 2.7, dmg: 17, knock: 7, hidden: true },
 };
-// Echte Waffen zuerst, Gartengeräte gibt es nur noch im Überraschungspaket
-const REAL = ['granatwerfer', 'pistole', 'schrot', 'mg', 'sniper', 'rakete', 'granate', 'dynamit', 'moersergr', 'flammen', 'luft', 'bombe', 'mine', 'schaufel', 'wall', 'verband', 'kaffee'];
+// Seltenheit: Gewicht = Chance in der Waffenkiste. Legendäres steckt nie in einer Waffenkiste
+const RARITY = [{ name: 'Standard', col: '#8f99a3', ink: '#dfe5ea', w: 42 }, { name: 'Gewöhnlich', col: '#3f9f4a', ink: '#9be39f', w: 32 }, { name: 'Selten', col: '#2f7de1', ink: '#9cc8ff', w: 18 }, { name: 'Episch', col: '#a344dd', ink: '#dfa8ff', w: 8 }, { name: 'Legendär', col: '#e0a100', ink: '#ffd34d', w: 0 }];
+const TIERS = [
+  ['granatwerfer', 'pistole', 'karabiner', 'granate', 'schaufel', 'messer', 'kaffee'],
+  ['schrot', 'mp', 'revolver', 'molotow', 'mine', 'wall', 'verband'],
+  ['mg', 'sturm', 'rakete', 'moersergr', 'dynamit', 'haft'],
+  ['sniper', 'flammen', 'panzerfaust', 'streu', 'luft', 'artillerie'],
+  ['gatling', 'salve', 'panzerb', 'bombe'],
+];
+// Echte Waffen zuerst, Gartengeräte gibt es nur noch in der Überraschungskiste
+const REAL = TIERS.flat();
 const GARDEN = ['kartoffel', 'zwerg', 'erbse', 'gurke', 'schnecke', 'melone', 'moerser', 'bienen', 'tauben', 'ruebe', 'pusteblume', 'chili', 'riese', 'schlauch', 'rechen', 'maeher', 'gans', 'rohrpost', 'tee', 'blaeser'];
-const WORDER = [...REAL, ...GARDEN], DEFAULT = 'granatwerfer';
+const WORDER = [...REAL, ...GARDEN], DEFAULT = 'granatwerfer', LEGEND = [...TIERS[4], 'riese'];
+const rarOf = w => { const i = TIERS.findIndex(T => T.includes(w)); return i >= 0 ? i : w === 'riese' ? 4 : ['bienen', 'melone', 'tauben', 'pusteblume', 'ruebe', 'rohrpost'].includes(w) ? 2 : 1; };
+const LOOT0 = [['karabiner', 'granate', 'messer', 'karabiner'], TIERS[1], TIERS[2], TIERS[3]]; // was in Waffenkisten stecken kann
+const AMOUNT = { schrot: 4, messer: 3, wall: 2, verband: 1, panzerb: 2, gatling: 1, salve: 1, bombe: 1, riese: 1 }, amountOf = w => AMOUNT[w] || [3, 3, 2, 1, 1][rarOf(w)];
+function rollWeapon() { let r = Math.random() * 100, t = 0; while (t < 3 && (r -= RARITY[t].w) >= 0) t++; return pick(LOOT0[t]); }
 // Kisten, die im Beet liegen oder am Salatblatt herabsegeln
 const CRATES = {
-  geraet: { name: 'Waffenkiste', p: 3, c: '#6fb4ff' }, vesper: { name: 'Vesperdose', p: 3, c: '#ffffff' }, duenger: { name: 'Düngersack', p: 2, c: '#c8ff8a' }, paket: { name: 'Überraschungspaket', p: 2, c: '#e79bff' }, gold: { name: 'Goldkiste', p: 1, c: '#ffd23a' },
+  geraet: { name: 'Waffenkiste', p: 3, c: '#6fb4ff' }, vesper: { name: 'Vesperdose', p: 3, c: '#ffffff' }, duenger: { name: 'Düngersack', p: 2, c: '#c8ff8a' }, paket: { name: 'Überraschungskiste', p: 2, c: '#e79bff' }, gold: { name: 'Goldkiste', p: 0, c: '#ffd23a' },
 };
-const LOOT = ['schrot', 'schrot', 'mg', 'mg', 'sniper', 'sniper', 'rakete', 'rakete', 'dynamit', 'moersergr', 'flammen', 'luft', 'mine', 'granate', 'wall', 'verband'];
 const LOOTG = ['gurke', 'schnecke', 'melone', 'bienen', 'tauben', 'ruebe', 'pusteblume', 'chili', 'schlauch', 'rechen', 'maeher', 'gans', 'rohrpost', 'blaeser'];
 
 // Vorräte: Infinity = unbegrenzt. l1 = Beruf, l2 = Meister
