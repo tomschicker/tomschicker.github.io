@@ -1,6 +1,7 @@
 'use strict';
 // Spieldaten: Vereine, Berufe, Geräte, Beete, Sprüche.
 
+const SLOTS = [1, 2, 3, 4, 5]; // Spielerplätze, je einer pro Verein und Handy
 const TEAMS = {
   sau:     { name: 'Rotte Wühlwald',     tier: 'Wildschweine', motto: 'Wir graben um. Alles.',        col: '#12a594' },
   dachs:   { name: 'Dachsbau 04',        tier: 'Dachse',     motto: 'Ruhezeit ist, wenn wir es sagen.', col: '#e5392a' },

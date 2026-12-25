@@ -1,6 +1,6 @@
 # Rabatz in der Rabatte
 
-3D-Artilleriespiel für iPad und Browser, reihum oder in Echtzeit im geteilten Bildschirm für zwei bis vier Spieler. Fünf verfeindete Kleingartenvereine aus Wildschweinen, Dachsen, Waschbären, Igeln und Maulwürfen streiten um die Goldene Gießkanne.
+3D-Artilleriespiel für iPad und Browser, reihum oder in Echtzeit im geteilten Bildschirm für zwei bis fünf Spieler. Fünf verfeindete Kleingartenvereine aus Wildschweinen, Dachsen, Waschbären, Igeln und Maulwürfen streiten um die Goldene Gießkanne.
 
 ## Spielen
 
@@ -10,7 +10,7 @@ Auf dem iPad in Safari „Teilen“ und „Zum Home-Bildschirm“ wählen, dann 
 
 ## Handys als Controller
 
-Im Startmenü „Handys verbinden“ öffnen und den QR-Code mit bis zu vier Handys scannen. Es braucht weder App noch Konto. Die Geräte verbinden sich direkt über WebRTC, der öffentliche PeerJS-Dienst hilft nur beim Finden.
+Im Startmenü „Handys verbinden“ öffnen und den QR-Code mit bis zu fünf Handys scannen. Es braucht weder App noch Konto. Die Geräte verbinden sich direkt über WebRTC, der öffentliche PeerJS-Dienst hilft nur beim Finden.
 
 ## Aufbau
 
